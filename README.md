@@ -124,10 +124,12 @@ git clone https://github.com/<your-name>/minghu-novel-workshop.git
 Host 逻辑测试不依赖 Harness 进程：
 
 ```bash
-node --test test/host.test.mjs
+node --test test/host.test.mjs test/plugin.test.mjs
 ```
 
-当前 6 组测试覆盖：
+当前 9 组测试覆盖：
+
+- 包清单、`cordis.patch.yml` 与客户端模块 ID/侧边栏注册一致性；
 
 - 文件结构、卷章/设定 CRUD、标签映射；
 - 统一上下文只注入勾选项；

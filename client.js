@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/minghu-novel-workshop',
+  id: 'dsh-minghu-novel-workshop',
   factory(require) {
     const React = require('react')
     const h = React.createElement
