@@ -1,7 +1,7 @@
 {
-  "name": "@local/minghu-novel-workshop",
+  "name": "dsh-minghu-novel-workshop",
   "version": "1.0.0",
-  "private": true,
+  "private": false,
   "description": "Local TXT novel writing with settings cards, a unified context picker, polish diffs, and continuation for DeepSeek Harness.",
   "type": "module",
   "exports": {
