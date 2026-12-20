@@ -21,7 +21,9 @@ function fakeCtx() {
           stream(options) {
             state.calls.push({
               system: options.system,
-              prompt: options.messages[0].content[0].text,
+              messages: options.messages,
+              prompt: options.messages.at(-1).content[0].text,
+              promptAll: options.messages.map(message => message.content.map(block => block.text || '').join('')).join('\n'),
               config,
             })
             return (async function* generate() {
@@ -93,6 +95,199 @@ test('the authenticated fetch route registers and dispatches actions', async () 
     assert.equal(missing.status, 404)
     assert.equal((await missing.json()).ok, false)
   } finally {
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('character experience is injected into OC and only into manual character-card context', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-oc-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  try {
+    const created = await service.dispatch('book.create', { root, title: 'OC测试' }, signal)
+    const bookId = created.bookId
+    let meta = created.metadata
+    const chapterId = meta.volumes[0].chapters[0].id
+    let result = await service.dispatch('chapter.save', { root, bookId, chapterId, content: '正文第一句。\n正文第二句。' }, signal)
+    assert.equal(result.saved, true)
+
+    result = await service.dispatch('card.save', {
+      root, bookId, kind: 'worldview', card: { title: '港口设定', content: '港口设定专属标记：潮声港。' },
+    }, signal)
+    meta = result.metadata
+    const selectedSettingCard = meta.settingCards.find(card => card.title === '港口设定')
+    await service.dispatch('card.save', {
+      root, bookId, kind: 'world', card: { title: '隐藏设定', content: '隐藏设定专属标记：不应被注入。' },
+    }, signal)
+    result = await service.dispatch('card.save', {
+      root, bookId, kind: 'character',
+      card: {
+        name: '阿青', personality: '人物性格专属标记：克制', speechStyle: '短句',
+        relations: '主角旧友', experience: '人物经历专属标记：曾在雾港生活。', background: '背景专属标记：住在船屋。',
+      },
+    }, signal)
+    meta = result.metadata
+    const character = meta.characterCards.find(card => card.name === '阿青')
+    assert.equal(character.experience, '人物经历专属标记：曾在雾港生活。')
+    assert.equal(JSON.parse(await fsp.readFile(join(root, bookId, 'metadata.json'), 'utf8')).characterCards[0].experience, character.experience)
+
+    const content = '正文第一句。\n正文第二句。'
+    const selection = content
+    const start = 0
+    const end = content.length
+
+    // No character card selected: experience/personality must not enter polish or continue.
+    state.responder.text = '正文第一句，改。\n正文第二句。'
+    result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId, start, end, selection, instruction: '', context: {},
+    }, signal)
+    let prompt = state.calls.at(-1).prompt
+    assert.equal(prompt.includes('人物经历专属标记'), false)
+    assert.equal(prompt.includes('人物性格专属标记'), false)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    state.responder.text = '续写的正文。'
+    result = await service.dispatch('continue.generate', { root, bookId, chapterId, instruction: '', context: {} }, signal)
+    assert.equal(state.calls.at(-1).prompt.includes('人物经历专属标记'), false)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    // A manually checked character card carries its experience into polish and continue.
+    state.responder.text = '正文第一句，改。\n正文第二句。'
+    result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId, start, end, selection, instruction: '', context: { characterIds: [character.id] },
+    }, signal)
+    prompt = state.calls.at(-1).prompt
+    assert.equal(prompt.includes('人物经历专属标记'), true)
+    assert.equal(prompt.includes('人物性格专属标记'), true)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    state.responder.text = '续写的正文。'
+    result = await service.dispatch('continue.generate', {
+      root, bookId, chapterId, instruction: '', context: { characterIds: [character.id] },
+    }, signal)
+    assert.equal(state.calls.at(-1).prompt.includes('人物经历专属标记'), true)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    // OC first turn: required character card (including experience), only the checked setting card.
+    state.responder.text = '阿青抬头：你来了。'
+    result = await service.dispatch('oc.chat', {
+      root, bookId, characterId: character.id, message: '你还记得雾港吗？',
+      settingCardIds: [selectedSettingCard.id], experience: character.experience,
+    }, signal)
+    assert.equal(result.record.messages.length, 2)
+    assert.equal(result.record.messages[0].content, '你还记得雾港吗？')
+    assert.equal(result.record.messages[1].content, '阿青抬头：你来了。')
+    let call = state.calls.at(-1)
+    for (const marker of ['人物经历专属标记', '人物性格专属标记', '港口设定专属标记']) {
+      assert.equal(call.system.includes(marker), true, `OC context missing: ${marker}`)
+    }
+    assert.equal(call.system.includes('隐藏设定专属标记'), false)
+    const ocPath = join(root, bookId, 'OC', '阿青.json')
+    const firstRecord = JSON.parse(await fsp.readFile(ocPath, 'utf8'))
+    assert.equal(firstRecord.characterId, character.id)
+    assert.equal(firstRecord.messages.length, 2)
+    assert.equal(firstRecord.settingCardIds[0], selectedSettingCard.id)
+    assert.equal(await fsp.readFile(join(root, bookId, '第一卷', '第一章.txt'), 'utf8'), content)
+
+    // OC second turn: the prior exchange is sent as history to the model.
+    state.responder.text = '阿青低声：后来，船屋被潮水淹了。'
+    result = await service.dispatch('oc.chat', {
+      root, bookId, characterId: character.id, message: '后来呢？',
+      settingCardIds: [selectedSettingCard.id], experience: character.experience,
+    }, signal)
+    call = state.calls.at(-1)
+    assert.deepEqual(call.messages.map(message => message.role), ['user', 'assistant', 'user'])
+    assert.equal(call.messages[0].content[0].text, '你还记得雾港吗？')
+    assert.equal(call.messages[1].content[0].text, '阿青抬头：你来了。')
+    assert.equal(call.messages[2].content[0].text, '后来呢？')
+    assert.equal(result.record.messages.length, 4)
+    assert.equal(JSON.parse(await fsp.readFile(ocPath, 'utf8')).messages.length, 4)
+
+    // Renaming the character card keeps the same conversation (looked up by characterId).
+    result = await service.dispatch('card.save', {
+      root, bookId, kind: 'character', card: { id: character.id, name: '阿青改' },
+    }, signal)
+    assert.equal(result.metadata.characterCards.find(card => card.id === character.id).name, '阿青改')
+    assert.equal(result.metadata.characterCards.find(card => card.id === character.id).experience, character.experience)
+    const afterRename = await service.dispatch('oc.read', { root, bookId, characterId: character.id }, signal)
+    assert.equal(afterRename.ocFile, 'OC/阿青.json')
+    assert.equal(afterRename.record.messages.length, 4)
+
+    // Clearing backs up the whole conversation before replacing it with an empty record.
+    const beforeClear = await fsp.readFile(ocPath, 'utf8')
+    const cleared = await service.dispatch('oc.clear', { root, bookId, characterId: character.id }, signal)
+    assert.equal(cleared.backupPath, '阿青.json.bak')
+    assert.equal(await fsp.readFile(`${ocPath}.bak`, 'utf8'), beforeClear)
+    const clearedRecord = JSON.parse(await fsp.readFile(ocPath, 'utf8'))
+    assert.deepEqual(clearedRecord.messages, [])
+    assert.deepEqual(clearedRecord.settingCardIds, [selectedSettingCard.id])
+    assert.equal(clearedRecord.characterId, character.id)
+
+    // Experience can also be edited from the OC context area and saved into metadata.
+    await service.dispatch('oc.saveContext', {
+      root, bookId, characterId: character.id, settingCardIds: [], experience: '更新后的经历标记。',
+    }, signal)
+    const reread = await service.dispatch('book.read', { root, bookId }, signal)
+    assert.equal(reread.metadata.characterCards.find(card => card.id === character.id).experience, '更新后的经历标记。')
+    const ocRead = await service.dispatch('oc.read', { root, bookId, characterId: character.id }, signal)
+    assert.equal(ocRead.ocFile, 'OC/阿青.json')
+    assert.equal(ocRead.character.experience, '更新后的经历标记。')
+  } finally {
+    service.dispose()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('write for me generates 2-3 options, respects tags, and writes the chosen option with backup', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-write-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  try {
+    const created = await service.dispatch('book.create', { root, title: '帮你写测试' }, signal)
+    const bookId = created.bookId
+    let meta = created.metadata
+    const first = meta.volumes[0].chapters[0]
+    const base = '开头段落。\n'
+    await service.dispatch('chapter.save', { root, bookId, chapterId: first.id, content: base }, signal)
+    let result = await service.dispatch('chapter.create', { root, bookId, volumeId: meta.volumes[0].id, title: '参考章' }, signal)
+    meta = result.metadata
+    const reference = meta.volumes[0].chapters.find(chapter => chapter.title === '参考章')
+    await service.dispatch('chapter.save', { root, bookId, chapterId: reference.id, content: '标签参考专属标记：密道在钟楼下面。' }, signal)
+    await service.dispatch('chapter.tags', { root, bookId, chapterId: reference.id, tags: ['密道'] }, signal)
+
+    const candidates = ['候选一：他推开钟楼的门。', '候选二：钟声里露出向下的石阶。', '候选三：密道的凉风先一步钻了出来。']
+    state.responder.text = JSON.stringify({ options: candidates })
+
+    // Selected tag is found through metadata.chapterTags and its chapter text reaches the prompt.
+    result = await service.dispatch('write.generate', {
+      root, bookId, chapterId: first.id, outline: '主角发现钟楼下的密道', instruction: '保持紧张感',
+      context: { tags: ['密道'] },
+    }, signal)
+    let prompt = state.calls.at(-1).prompt
+    assert.equal(prompt.includes('标签参考专属标记'), true)
+    assert.equal(result.options.length, 3)
+    assert.deepEqual(result.options.map(option => option.text), candidates)
+    const firstProposal = result.proposalId
+    await service.dispatch('proposal.discard', { proposalId: firstProposal }, signal)
+
+    // No context selected: the tagged chapter's text must not be injected.
+    state.responder.text = JSON.stringify({ options: ['候选甲。', '候选乙。'] })
+    result = await service.dispatch('write.generate', {
+      root, bookId, chapterId: first.id, outline: '继续写', instruction: '', context: {},
+    }, signal)
+    prompt = state.calls.at(-1).prompt
+    assert.equal(prompt.includes('标签参考专属标记'), false)
+    assert.equal(result.options.length, 2)
+    const proposalId = result.proposalId
+
+    const accepted = await service.dispatch('write.accept', { proposalId, optionId: 'o2' }, signal)
+    assert.equal(accepted.chapterText, base + '候选乙。')
+    assert.equal(accepted.backupPath, '第一章.txt.bak')
+    const chapterPath = join(root, bookId, '第一卷', '第一章.txt')
+    assert.equal(await fsp.readFile(chapterPath, 'utf8'), base + '候选乙。')
+    assert.equal(await fsp.readFile(`${chapterPath}.bak`, 'utf8'), base)
+  } finally {
+    service.dispose()
     await fsp.rm(root, { recursive: true, force: true })
   }
 })

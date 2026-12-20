@@ -36,6 +36,45 @@ window.__ModuleLoader__.load({
       editSettings: '编辑设定',
       ocPlaceholder: 'OC 对话',
       ocSoon: 'OC 对话 · 后续版本',
+      ocTitle: 'OC 对话',
+      ocChooseTitle: '选择对话人物',
+      ocChooseHint: '先选择本书中的一张人物卡；对话只读取你手动勾选的上下文和人物经历字段，不自动遍历正文。',
+      ocNoCharacters: '本书还没有人物卡。请先到“编辑设定”中创建人物卡。',
+      ocGoSettings: '去编辑设定',
+      ocStartChat: '与 {name} 对话',
+      ocCharacterRequired: '人物卡（必选，始终注入）',
+      ocContextTitle: '对话上下文',
+      ocContextHint: '人物卡必选；设定卡只注入勾选项。人物经历是人物卡里的自由文本，不会自动遍历正文。',
+      ocSettingCards: '设定卡（手动勾选）',
+      ocNoSettingCards: '本书还没有世界观或世界设定卡。',
+      ocExperienceLabel: '人物经历（自由文本）',
+      ocExperienceHint: '可手写或粘贴；保存后写入人物卡，并只用于 OC 对话和手动勾选该人物卡时的生成上下文。',
+      ocExperiencePlaceholder: '手写或粘贴这个人物经历过什么；不会自动遍历正文……',
+      ocSaveContext: '保存上下文',
+      ocContextSaved: 'OC 上下文已保存',
+      ocChangeCharacter: '更换人物',
+      ocMessagesEmpty: '还没有对话。以人物身份开始第一句吧。',
+      ocInputPlaceholder: '对 {name} 说点什么……',
+      ocSend: '发送',
+      ocSending: '回复中…',
+      ocThinking: '正在以人物身份回复…',
+      ocClear: '清空对话',
+      ocClearConfirmTitle: '清空对话',
+      ocClearConfirm: '确定清空与 {name} 的全部对话吗？清空前会自动备份为 人物名.json.bak。',
+      ocCleared: '对话已清空，备份为 {name}',
+      ocClearedNoBackup: '对话已清空',
+      ocRecordFile: '记录文件：{file}',
+      ocYou: '你',
+      ocSettingsSelected: '已选 {n} 张设定卡',
+      writeForMe: '帮你写',
+      writeOutlineLabel: '粗纲',
+      writeOutlinePlaceholder: '写下这一段想发生什么……',
+      writeOutlineHint: '可以写事件、冲突、转折或想出现的关键画面。',
+      writeResultTitle: '候选段落（选一个采纳）',
+      writeOption: '候选 {n}',
+      writeAdopt: '采纳并写回',
+      writeAcceptHint: '选出最合适的一段，采纳后会追加到当前章节末尾并备份原文件。',
+      writeNeedOutline: '请先输入粗纲',
       volumes: '卷',
       addVolume: '新建卷',
       noVolumes: '还没有卷。',
@@ -80,6 +119,7 @@ window.__ModuleLoader__.load({
       charPersonality: '性格',
       charSpeech: '说话风格',
       charRelations: '关系',
+      charExperience: '经历',
       charBackground: '背景补充',
       saveCard: '保存卡片',
       save: '保存',
@@ -158,6 +198,7 @@ window.__ModuleLoader__.load({
       cardDeleted: '卡片已删除',
       discardChanges: '放弃修改',
       confirmDiscardCard: '当前设定卡有未保存的修改。放弃这些修改并继续吗？',
+      confirmDiscardOc: 'OC 上下文有未保存的修改。放弃这些修改并继续吗？',
       bookList: '书籍',
       currentRoot: '当前书库',
       notSet: '未选择',
@@ -194,6 +235,45 @@ window.__ModuleLoader__.load({
       editSettings: 'Edit settings',
       ocPlaceholder: 'OC chat',
       ocSoon: 'OC chat · later version',
+      ocTitle: 'OC chat',
+      ocChooseTitle: 'Choose a character',
+      ocChooseHint: 'Choose one of this book’s character cards first. The chat only reads the context you check and the character’s experience field; it never scans the chapters automatically.',
+      ocNoCharacters: 'This book has no character cards yet. Create one in Edit settings first.',
+      ocGoSettings: 'Go to settings',
+      ocStartChat: 'Chat with {name}',
+      ocCharacterRequired: 'Character card (required, always injected)',
+      ocContextTitle: 'Chat context',
+      ocContextHint: 'The character card is required; only checked setting cards are injected. Experience is free text on the character card and is never extracted by scanning chapters.',
+      ocSettingCards: 'Setting cards (choose manually)',
+      ocNoSettingCards: 'This book has no worldview or world-setting cards yet.',
+      ocExperienceLabel: 'Character experience (free text)',
+      ocExperienceHint: 'Write or paste it here. Saving stores it on the character card; it is used only in OC chat and in polish/continue when you manually check that character card.',
+      ocExperiencePlaceholder: 'Write or paste this character’s history; chapters are not scanned automatically…',
+      ocSaveContext: 'Save context',
+      ocContextSaved: 'OC context saved',
+      ocChangeCharacter: 'Change character',
+      ocMessagesEmpty: 'No conversation yet. Start with the first line as this character.',
+      ocInputPlaceholder: 'Say something to {name}…',
+      ocSend: 'Send',
+      ocSending: 'Replying…',
+      ocThinking: 'Replying as the character…',
+      ocClear: 'Clear chat',
+      ocClearConfirmTitle: 'Clear chat',
+      ocClearConfirm: 'Clear the entire conversation with {name}? It is backed up as 人物名.json.bak before clearing.',
+      ocCleared: 'Chat cleared; backup saved as {name}',
+      ocClearedNoBackup: 'Chat cleared',
+      ocRecordFile: 'Record file: {file}',
+      ocYou: 'You',
+      ocSettingsSelected: '{n} setting cards selected',
+      writeForMe: 'Write for me',
+      writeOutlineLabel: 'Rough outline',
+      writeOutlinePlaceholder: 'What should happen in this passage…',
+      writeOutlineHint: 'Describe events, conflict, a turn, or a key image you want to include.',
+      writeResultTitle: 'Candidate paragraphs (choose one)',
+      writeOption: 'Option {n}',
+      writeAdopt: 'Accept and write back',
+      writeAcceptHint: 'Choose the best paragraph. Accepting appends it to the end of this chapter and backs up the original file.',
+      writeNeedOutline: 'Enter a rough outline first',
       volumes: 'Volumes',
       addVolume: 'New volume',
       noVolumes: 'No volumes yet.',
@@ -238,6 +318,7 @@ window.__ModuleLoader__.load({
       charPersonality: 'Personality',
       charSpeech: 'Speech style',
       charRelations: 'Relationships',
+      charExperience: 'Experience',
       charBackground: 'Background',
       saveCard: 'Save card',
       save: 'Save',
@@ -316,6 +397,7 @@ window.__ModuleLoader__.load({
       cardDeleted: 'Card deleted',
       discardChanges: 'Discard changes',
       confirmDiscardCard: 'This card has unsaved changes. Discard them and continue?',
+      confirmDiscardOc: 'The OC context has unsaved changes. Discard them and continue?',
       bookList: 'Books',
       currentRoot: 'Current library',
       notSet: 'Not set',
@@ -466,6 +548,61 @@ window.__ModuleLoader__.load({
 .mh-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .mh-tag-editor { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
 .mh-tag-list { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mh-oc-char-card {
+  display: flex; flex-direction: column; gap: 7px; text-align: left; border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+  padding: 16px; font: inherit; cursor: pointer; min-height: 132px;
+}
+.mh-oc-char-card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-1)); }
+.mh-oc-char-card:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.mh-oc-char-card:disabled { opacity: .55; cursor: wait; }
+.mh-oc-char-name { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.mh-oc-char-snippet { color: var(--dsw-alias-label-secondary); font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mh-oc-shell { display: flex; flex-direction: column; gap: 16px; }
+.mh-oc-context { display: flex; flex-direction: column; gap: 12px; }
+.mh-oc-required {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 11px;
+  border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-base);
+}
+.mh-oc-required-name { font-weight: 600; overflow-wrap: anywhere; }
+.mh-oc-setting-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 7px; }
+.mh-oc-chat { display: flex; flex-direction: column; gap: 12px; }
+.mh-chat-messages {
+  display: flex; flex-direction: column; gap: 10px; min-height: 180px; max-height: 52vh; overflow: auto;
+  padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-base);
+}
+.mh-chat-msg { display: flex; flex-direction: column; gap: 3px; max-width: 84%; }
+.mh-chat-msg--user { align-self: flex-end; align-items: flex-end; }
+.mh-chat-msg--assistant { align-self: flex-start; align-items: flex-start; }
+.mh-chat-who { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.mh-chat-bubble {
+  padding: 9px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 11px;
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.7;
+  background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary);
+}
+.mh-chat-msg--user .mh-chat-bubble {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-layer-1));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-border-l1));
+}
+.mh-chat-bubble--pending { opacity: .7; }
+.mh-chat-bubble--typing { color: var(--dsw-alias-label-secondary); }
+.mh-chat-composer { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.mh-chat-composer .mh-textarea { flex: 1; min-width: 220px; }
+.mh-chat-composer-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mh-write-options { display: flex; flex-direction: column; gap: 9px; }
+.mh-write-option {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1);
+}
+.mh-write-option:hover { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); }
+.mh-write-option.is-selected {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1));
+}
+.mh-write-option input { margin: 3px 0 0; flex: none; accent-color: var(--dsw-alias-brand-primary); }
+.mh-write-option-body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mh-write-option-title { color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; }
+.mh-write-option-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .mh-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .mh-status--dirty { color: var(--dsw-alias-state-warn-primary); }
 .mh-status--saved { color: var(--dsw-alias-state-success-primary); }
@@ -615,6 +752,9 @@ window.__ModuleLoader__.load({
     function settingsDraftKey(bookId) {
       return `minghu-novel-workshop.draft.settings.${bookId}`
     }
+    function ocDraftKey(bookId, characterId) {
+      return `minghu-novel-workshop.draft.oc.${bookId}.${characterId}`
+    }
     function errorText(error) {
       return error && error.message ? error.message : String(error)
     }
@@ -695,6 +835,8 @@ window.__ModuleLoader__.load({
       check: 'M5 12l4.5 4.5L19 7',
       save: 'M5 4h11l3 3v13H5V4zM8 4v5h7V4M8 20v-6h8v6',
       book: 'M4 5h7a2 2 0 012 2v13a2 2 0 00-2-2H4V5zM20 5h-7a2 2 0 00-2 2v13a2 2 0 012-2h7V5z',
+      chat: 'M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5',
+      send: 'M4 12l16-8-6 16-3-6-7-2z',
       dots: 'M5 12h.01M12 12h.01M19 12h.01',
     }
 
@@ -1224,6 +1366,139 @@ window.__ModuleLoader__.load({
         )
       }
 
+      function WritePanel({ root, bookId, chapterId, metadata, currentFile, hasPrevious, notify, onApplied, onClose }) {
+        const [outline, setOutline] = useState('')
+        const [instruction, setInstruction] = useState('')
+        const [selected, setSelected] = useState(() => new Set())
+        const [proposal, setProposal] = useState(null)
+        const [selectedOption, setSelectedOption] = useState('')
+        const [generating, setGenerating] = useState(false)
+        const [accepting, setAccepting] = useState(false)
+        const [generateError, setGenerateError] = useState('')
+        const abortRef = useRef(null)
+        const busy = generating || accepting
+
+        useEffect(() => () => { abortRef.current?.abort() }, [])
+
+        const close = async () => {
+          if (busy) return
+          if (proposal) {
+            try { await api('proposal.discard', { proposalId: proposal.proposalId }) } catch { /* expired results are fine */ }
+          }
+          onClose()
+        }
+
+        const generate = async () => {
+          if (busy) return
+          const text = outline.trim()
+          if (!text) {
+            setGenerateError(t('writeNeedOutline'))
+            notify(t('writeNeedOutline'), 'error')
+            return
+          }
+          const previousProposal = proposal
+          const controller = new AbortController()
+          abortRef.current = controller
+          setGenerating(true)
+          setGenerateError('')
+          try {
+            const result = await api('write.generate', {
+              root, bookId, chapterId, outline: text, instruction,
+              context: selectedContextPayload(selected),
+            }, controller.signal)
+            if (!controller.signal.aborted) {
+              if (previousProposal) {
+                void api('proposal.discard', { proposalId: previousProposal.proposalId }).catch(() => {})
+              }
+              setProposal(result)
+              setSelectedOption('')
+            }
+          } catch (error) {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+              setGenerateError('')
+            } else {
+              setGenerateError(errorText(error))
+              notify(errorText(error), 'error')
+            }
+          } finally {
+            if (abortRef.current === controller) abortRef.current = null
+            setGenerating(false)
+          }
+        }
+
+        const cancelGenerate = () => { abortRef.current?.abort() }
+
+        const adopt = async () => {
+          if (!proposal || !selectedOption || busy) return
+          setAccepting(true)
+          try {
+            const result = await api('write.accept', { proposalId: proposal.proposalId, optionId: selectedOption })
+            onApplied(result.chapterText, result.backupPath)
+            onClose()
+          } catch (error) {
+            setGenerateError(errorText(error))
+            notify(errorText(error), 'error')
+          } finally {
+            setAccepting(false)
+          }
+        }
+
+        return h(Modal, { title: t('writeForMe'), onClose: close, busy, wide: true },
+          h('label', { className: 'mh-field' },
+            h('span', { className: 'mh-label' }, t('writeOutlineLabel')),
+            h('textarea', {
+              className: 'mh-textarea', value: outline, onChange: (event) => setOutline(event.target.value),
+              placeholder: t('writeOutlinePlaceholder'), disabled: busy, rows: 3, 'data-autofocus': 'true',
+            }),
+            h('span', { className: 'mh-muted' }, t('writeOutlineHint'))
+          ),
+          h('label', { className: 'mh-field' },
+            h('span', { className: 'mh-label' }, t('instructionLabel')),
+            h('textarea', {
+              className: 'mh-textarea', value: instruction, onChange: (event) => setInstruction(event.target.value),
+              placeholder: t('continueInstructionPlaceholder'), disabled: busy, rows: 2,
+            })
+          ),
+          h(ContextSelector, {
+            metadata, selected, onChange: setSelected, currentFile, hasPrevious,
+            allowCurrentTag: false, disabled: busy,
+          }),
+          generateError && h('div', { className: 'mh-inline-error', role: 'alert' }, generateError),
+          !proposal && h('div', { className: 'mh-form-actions', style: { justifyContent: 'flex-start' } },
+            h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: generate, disabled: busy || !outline.trim() },
+              h(Glyph, { name: 'spark', size: 16 }), generating ? t('generating') : t('generate')
+            ),
+            generating && h('button', { type: 'button', className: 'mh-btn', onClick: cancelGenerate, disabled: accepting }, t('cancelGeneration'))
+          ),
+          proposal && h('div', { className: 'mh-panel-section' },
+            h('p', { className: 'mh-panel-label' }, t('writeResultTitle')),
+            h('p', { className: 'mh-muted', style: { margin: 0 } }, t('writeAcceptHint')),
+            h('div', { className: 'mh-write-options', role: 'radiogroup', 'aria-label': t('writeResultTitle') },
+              proposal.options.map((option, index) => h('label', {
+                key: option.id,
+                className: cx('mh-write-option', selectedOption === option.id && 'is-selected'),
+              },
+                h('input', {
+                  type: 'radio', name: `mh-write-option-${proposal.proposalId}`, value: option.id,
+                  checked: selectedOption === option.id, disabled: busy,
+                  onChange: () => setSelectedOption(option.id),
+                }),
+                h('span', { className: 'mh-write-option-body' },
+                  h('span', { className: 'mh-write-option-title' }, t('writeOption', { n: index + 1 })),
+                  h('span', { className: 'mh-write-option-text' }, option.text)
+                )
+              ))
+            ),
+            h('div', { className: 'mh-form-actions' },
+              h('button', { type: 'button', className: 'mh-btn', onClick: close, disabled: busy }, t('close')),
+              h('button', { type: 'button', className: 'mh-btn', onClick: generate, disabled: busy }, h(Glyph, { name: 'refresh', size: 15 }), generating ? t('generating') : t('regenerate')),
+              generating && h('button', { type: 'button', className: 'mh-btn', onClick: cancelGenerate, disabled: accepting }, t('cancelGeneration')),
+              h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: adopt, disabled: busy || !selectedOption }, accepting ? t('working') : t('writeAdopt'))
+            )
+          )
+        )
+      }
+
       function LibraryPage({ root, onRootChange, onOpenBook, notify }) {
         const [rootInput, setRootInput] = useState(root || '')
         const [books, setBooks] = useState([])
@@ -1390,7 +1665,7 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function BookPage({ root, bookId, onBack, onOpenChapter, onOpenSettings, onBookRenamed, onDeleted, notify }) {
+      function BookPage({ root, bookId, onBack, onOpenChapter, onOpenSettings, onOpenOc, onBookRenamed, onDeleted, notify }) {
         const [metadata, setMetadata] = useState(null)
         const [loading, setLoading] = useState(true)
         const [dialog, setDialog] = useState(null)
@@ -1492,7 +1767,7 @@ window.__ModuleLoader__.load({
             ),
             h('div', { className: 'mh-header-actions' },
               h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: onOpenSettings }, h(Glyph, { name: 'edit', size: 15 }), t('editSettings')),
-              h('button', { type: 'button', className: 'mh-btn', disabled: true, title: t('ocSoon') }, t('ocSoon')),
+              h('button', { type: 'button', className: 'mh-btn', onClick: onOpenOc }, h(Glyph, { name: 'chat', size: 15 }), t('ocTitle')),
               h('button', { type: 'button', className: 'mh-btn', onClick: () => setDialog({ type: 'renameBook' }) }, h(Glyph, { name: 'edit', size: 14 }), t('rename')),
               h('button', { type: 'button', className: 'mh-btn mh-btn-danger', onClick: () => setDialog({ type: 'deleteBook' }) }, h(Glyph, { name: 'trash', size: 14 }), t('delete'))
             )
@@ -1711,7 +1986,7 @@ window.__ModuleLoader__.load({
           }
           const ok = await saveNow(false)
           if (!ok) return
-          setPanel(which === 'polish' ? { type: 'polish', selection } : { type: 'continue' })
+          setPanel(which === 'polish' ? { type: 'polish', selection } : which === 'write' ? { type: 'write' } : { type: 'continue' })
         }
 
         const goBack = async () => {
@@ -1801,7 +2076,8 @@ window.__ModuleLoader__.load({
               h('div', { className: 'mh-toolbar-left' }, h('span', null, selectionText)),
               h('div', { className: 'mh-toolbar-right' },
                 h('button', { type: 'button', className: 'mh-btn', onClick: () => openPanel('polish'), disabled: saving }, h(Glyph, { name: 'spark', size: 15 }), t('polish')),
-                h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: () => openPanel('continue'), disabled: saving }, h(Glyph, { name: 'pen', size: 15 }), t('continue'))
+                h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: () => openPanel('continue'), disabled: saving }, h(Glyph, { name: 'pen', size: 15 }), t('continue')),
+                h('button', { type: 'button', className: 'mh-btn', onClick: () => openPanel('write'), disabled: saving }, h(Glyph, { name: 'edit', size: 15 }), t('writeForMe'))
               )
             ),
             h('section', { className: 'mh-card mh-tag-editor' },
@@ -1832,6 +2108,395 @@ window.__ModuleLoader__.load({
             root, bookId, chapterId, metadata, currentFile: chapterInfo.file, hasPrevious, notify,
             onApplied: applyServerContent,
             onClose: () => setPanel(null),
+          }),
+          panel && panel.type === 'write' && h(WritePanel, {
+            root, bookId, chapterId, metadata, currentFile: chapterInfo.file, hasPrevious, notify,
+            onApplied: applyServerContent,
+            onClose: () => setPanel(null),
+          })
+        )
+      }
+
+      function OcPage({ root, bookId, onBack, onOpenSettings, notify }) {
+        const [metadata, setMetadata] = useState(null)
+        const [loading, setLoading] = useState(true)
+        const [openingId, setOpeningId] = useState(null)
+        const [character, setCharacter] = useState(null)
+        const [record, setRecord] = useState(null)
+        const [ocFile, setOcFile] = useState('')
+        const [settingIds, setSettingIds] = useState(() => new Set())
+        const [experience, setExperience] = useState('')
+        const [message, setMessage] = useState('')
+        const [sending, setSending] = useState(false)
+        const [savingContext, setSavingContext] = useState(false)
+        const [clearing, setClearing] = useState(false)
+        const [clearDialog, setClearDialog] = useState(false)
+        const [leaveAction, setLeaveAction] = useState(null)
+        const [error, setError] = useState('')
+        const [pendingUser, setPendingUser] = useState('')
+        const abortRef = useRef(null)
+        const messagesRef = useRef(null)
+
+        useEffect(() => {
+          let cancelled = false
+          setLoading(true)
+          api('book.read', { root, bookId }).then((result) => {
+            if (!cancelled) setMetadata(result.metadata)
+          }).catch((caught) => {
+            if (!cancelled) {
+              setError(errorText(caught))
+              notify(errorText(caught), 'error')
+            }
+          }).finally(() => { if (!cancelled) setLoading(false) })
+          return () => {
+            cancelled = true
+            abortRef.current?.abort()
+          }
+        }, [root, bookId, notify])
+
+        useEffect(() => {
+          const container = messagesRef.current
+          if (container) container.scrollTop = container.scrollHeight
+        }, [record, pendingUser, sending])
+
+        const settingCards = metadata ? (metadata.settingCards || []).filter(card => card.kind === 'worldview' || card.kind === 'world') : []
+
+        const openCharacter = async (characterId) => {
+          if (openingId) return
+          setOpeningId(characterId)
+          setError('')
+          try {
+            const result = await api('oc.read', { root, bookId, characterId })
+            setMetadata(result.metadata)
+            setCharacter(result.character)
+            setRecord(result.record)
+            setOcFile(result.ocFile)
+            const savedSettingIds = new Set(result.record.settingCardIds || [])
+            let nextSettingIds = new Set(savedSettingIds)
+            let nextExperience = result.character.experience || ''
+            const draft = readDraft(ocDraftKey(bookId, characterId))
+            if (draft && typeof draft === 'object'
+              && typeof draft.experience === 'string' && Array.isArray(draft.settingCardIds)) {
+              const validIds = new Set((result.metadata.settingCards || [])
+                .filter(card => card.kind === 'worldview' || card.kind === 'world')
+                .map(card => card.id))
+              nextSettingIds = new Set(draft.settingCardIds.filter(id => typeof id === 'string' && validIds.has(id)))
+              nextExperience = draft.experience
+              const sameSettings = nextSettingIds.size === savedSettingIds.size
+                && [...nextSettingIds].every(id => savedSettingIds.has(id))
+              if (nextExperience !== (result.character.experience || '') || !sameSettings) {
+                notify(t('draftRestored'), 'info')
+              } else {
+                removeDraft(ocDraftKey(bookId, characterId))
+              }
+            } else if (draft) {
+              removeDraft(ocDraftKey(bookId, characterId))
+            }
+            setSettingIds(nextSettingIds)
+            setExperience(nextExperience)
+            setMessage('')
+            setPendingUser('')
+          } catch (caught) {
+            setError(errorText(caught))
+            notify(errorText(caught), 'error')
+          } finally {
+            setOpeningId(null)
+          }
+        }
+
+        const changeCharacter = () => {
+          if (sending) return
+          abortRef.current?.abort()
+          setCharacter(null)
+          setRecord(null)
+          setOcFile('')
+          setSettingIds(new Set())
+          setExperience('')
+          setMessage('')
+          setPendingUser('')
+          setError('')
+        }
+
+        const toggleSetting = (id, checked) => {
+          const next = new Set(settingIds)
+          if (checked) next.add(id)
+          else next.delete(id)
+          setSettingIds(next)
+        }
+
+        const saveContext = async () => {
+          if (!character || savingContext || sending || clearing) return
+          setSavingContext(true)
+          setError('')
+          try {
+            const result = await api('oc.saveContext', {
+              root, bookId, characterId: character.id,
+              settingCardIds: [...settingIds], experience,
+            })
+            removeDraft(ocDraftKey(bookId, character.id))
+            setCharacter(result.character)
+            setMetadata(result.metadata)
+            setRecord(result.record)
+            setExperience(result.character.experience || '')
+            notify(t('ocContextSaved'), 'success')
+          } catch (caught) {
+            setError(errorText(caught))
+            notify(errorText(caught), 'error')
+          } finally {
+            setSavingContext(false)
+          }
+        }
+
+        const send = async () => {
+          if (!character || sending || clearing) return
+          const text = message.trim()
+          if (!text) return
+          const controller = new AbortController()
+          const beforeCount = record ? (record.messages || []).length : 0
+          abortRef.current = controller
+          setSending(true)
+          setPendingUser(text)
+          setError('')
+          try {
+            const result = await api('oc.chat', {
+              root, bookId, characterId: character.id, message: text,
+              settingCardIds: [...settingIds], experience,
+            }, controller.signal)
+            if (controller.signal.aborted) return
+            removeDraft(ocDraftKey(bookId, character.id))
+            setCharacter(result.character)
+            setMetadata(result.metadata)
+            setRecord(result.record)
+            setExperience(result.character.experience || '')
+            setMessage('')
+            setPendingUser('')
+          } catch (caught) {
+            const aborted = controller.signal.aborted || caught?.name === 'AbortError'
+            if (!aborted) {
+              setError(errorText(caught))
+              notify(errorText(caught), 'error')
+            }
+            // A cancelled or broken response may still have committed the turn
+            // on the Host. Re-read the record so a retry does not duplicate it.
+            try {
+              const current = await api('oc.read', { root, bookId, characterId: character.id })
+              const currentMessages = current.record.messages || []
+              if (currentMessages.length > beforeCount) {
+                setRecord(current.record)
+                const lastUser = [...currentMessages].reverse().find(item => item.role === 'user')
+                if (lastUser && lastUser.content === text) setMessage('')
+              }
+            } catch { /* keep local state when reconciliation also fails */ }
+          } finally {
+            setPendingUser('')
+            setSending(false)
+            if (abortRef.current === controller) abortRef.current = null
+          }
+        }
+
+        const clearChat = async () => {
+          if (!character || clearing) return
+          setClearing(true)
+          setError('')
+          try {
+            const result = await api('oc.clear', { root, bookId, characterId: character.id })
+            setRecord(result.record)
+            setCharacter(result.character || character)
+            setMetadata(result.metadata || metadata)
+            setClearDialog(false)
+            notify(result.backupPath ? t('ocCleared', { name: result.backupPath }) : t('ocClearedNoBackup'), 'success')
+          } catch (caught) {
+            setError(errorText(caught))
+            notify(errorText(caught), 'error')
+          } finally {
+            setClearing(false)
+          }
+        }
+
+        const characters = metadata ? (metadata.characterCards || []) : []
+        const messages = record ? (record.messages || []) : []
+        const busy = sending || savingContext || clearing
+        const savedSettingIds = record ? (record.settingCardIds || []) : []
+        const settingsDirty = Boolean(character)
+          && (settingIds.size !== savedSettingIds.length || savedSettingIds.some(id => !settingIds.has(id)))
+        const experienceDirty = Boolean(character) && experience !== (character.experience || '')
+        const contextDirty = Boolean(character) && (settingsDirty || experienceDirty)
+
+        useEffect(() => {
+          if (!character) return
+          const key = ocDraftKey(bookId, character.id)
+          if (contextDirty) writeDraft(key, { experience, settingCardIds: [...settingIds] })
+          else removeDraft(key)
+        }, [character, bookId, contextDirty, experience, settingIds])
+
+        useEffect(() => {
+          if (!contextDirty) return undefined
+          const handler = (event) => {
+            event.preventDefault()
+            event.returnValue = ''
+          }
+          window.addEventListener('beforeunload', handler)
+          return () => window.removeEventListener('beforeunload', handler)
+        }, [contextDirty])
+
+        const guardContext = (run) => {
+          if (busy) return
+          if (contextDirty) setLeaveAction({ run })
+          else run()
+        }
+
+        if (!character) {
+          return h('div', { className: 'mh-page' },
+            h('header', { className: 'mh-header' },
+              h('div', { className: 'mh-header-main' },
+                h('button', { type: 'button', className: 'mh-back', onClick: onBack }, h(Glyph, { name: 'arrowLeft', size: 16 }), t('backBook')),
+                h('div', { className: 'mh-title-row' },
+                  h('h1', { className: 'mh-title' }, t('ocTitle')),
+                  h('span', { className: 'mh-pill' }, metadata ? metadata.title : bookId)
+                )
+              )
+            ),
+            h('main', { className: 'mh-container' },
+              h('div', { className: 'mh-card' },
+                h('div', { className: 'mh-section-head' },
+                  h('div', null,
+                    h('h2', { className: 'mh-section-title' }, t('ocChooseTitle')),
+                    h('p', { className: 'mh-section-sub' }, t('ocChooseHint'))
+                  )
+                ),
+                error && h('div', { className: 'mh-inline-error', role: 'alert', style: { marginTop: 12 } }, error),
+                loading
+                  ? h('div', { className: 'mh-empty' }, t('loading'))
+                  : characters.length === 0
+                    ? h('div', { className: 'mh-empty' },
+                      h('p', { style: { margin: '0 0 12px' } }, t('ocNoCharacters')),
+                      h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: onOpenSettings }, t('ocGoSettings'))
+                    )
+                    : h('div', { className: 'mh-grid', style: { marginTop: 14 } }, characters.map(card => h('button', {
+                      type: 'button', key: card.id, className: 'mh-oc-char-card', disabled: Boolean(openingId),
+                      onClick: () => openCharacter(card.id),
+                    },
+                      h('span', { className: 'mh-oc-char-name' }, card.name || t('unnamedCard')),
+                      h('span', { className: 'mh-oc-char-snippet' }, card.personality || card.speechStyle || card.relations || card.experience || t('noEntries')),
+                      h('span', { className: 'mh-link-btn', style: { marginTop: 'auto' } }, openingId === card.id ? t('loading') : t('ocStartChat', { name: card.name || t('unnamedCard') }))
+                    )))
+              )
+            )
+          )
+        }
+
+        return h('div', { className: 'mh-page' },
+          h('header', { className: 'mh-header' },
+            h('div', { className: 'mh-header-main' },
+              h('button', { type: 'button', className: 'mh-back', onClick: () => guardContext(onBack), disabled: busy }, h(Glyph, { name: 'arrowLeft', size: 16 }), t('backBook')),
+              h('div', { className: 'mh-title-row' },
+                h('h1', { className: 'mh-title' }, character.name),
+                h('span', { className: 'mh-pill' }, t('ocTitle')),
+                metadata && h('span', { className: 'mh-pill' }, metadata.title)
+              )
+            ),
+            h('div', { className: 'mh-header-actions' },
+              h('button', { type: 'button', className: 'mh-btn', onClick: () => guardContext(changeCharacter), disabled: busy }, t('ocChangeCharacter')),
+              h('button', { type: 'button', className: 'mh-btn mh-btn-danger', onClick: () => setClearDialog(true), disabled: busy }, h(Glyph, { name: 'trash', size: 14 }), t('ocClear'))
+            )
+          ),
+          h('main', { className: 'mh-container' },
+            h('div', { className: 'mh-oc-shell' },
+              h('section', { className: 'mh-card mh-oc-context' },
+                h('div', { className: 'mh-section-head' },
+                  h('div', null,
+                    h('h2', { className: 'mh-section-title' }, t('ocContextTitle')),
+                    h('p', { className: 'mh-section-sub' }, t('ocContextHint'))
+                  ),
+                  ocFile && h('span', { className: 'mh-pill', title: ocFile }, t('ocRecordFile', { file: ocFile }))
+                ),
+                h('div', { className: 'mh-oc-required' },
+                  h('span', { className: 'mh-label' }, t('ocCharacterRequired')),
+                  h('span', { className: 'mh-oc-required-name' }, character.name)
+                ),
+                h('div', { className: 'mh-section-head' },
+                  h('div', { className: 'mh-context-block-title' }, t('ocSettingCards')),
+                  h('div', { className: 'mh-context-actions' },
+                    h('span', { className: 'mh-muted' }, t('ocSettingsSelected', { n: settingIds.size })),
+                    h('button', { type: 'button', className: 'mh-link-btn', onClick: () => setSettingIds(new Set(settingCards.map(card => card.id))), disabled: busy || settingCards.length === 0 }, t('selectAllSettings')),
+                    h('button', { type: 'button', className: 'mh-link-btn', onClick: () => setSettingIds(new Set()), disabled: busy || settingIds.size === 0 }, t('clearSettings'))
+                  )
+                ),
+                settingCards.length === 0
+                  ? h('div', { className: 'mh-muted' }, t('ocNoSettingCards'))
+                  : h('div', { className: 'mh-oc-setting-list' }, settingCards.map(card => h('label', { className: 'mh-check', key: card.id },
+                    h('input', {
+                      type: 'checkbox', checked: settingIds.has(card.id), disabled: busy,
+                      onChange: (event) => toggleSetting(card.id, event.target.checked),
+                    }),
+                    h('span', { className: 'mh-check-text' }, `${card.kind === 'worldview' ? t('worldview') : t('world')} · ${card.title || t('unnamedCard')}`)
+                  ))),
+                h('label', { className: 'mh-field' },
+                  h('span', { className: 'mh-label' }, t('ocExperienceLabel')),
+                  h('textarea', {
+                    className: 'mh-textarea', value: experience,
+                    onChange: (event) => setExperience(event.target.value),
+                    placeholder: t('ocExperiencePlaceholder'), rows: 5, disabled: busy,
+                  }),
+                  h('span', { className: 'mh-muted' }, t('ocExperienceHint'))
+                ),
+                h('div', { className: 'mh-form-actions' },
+                  h('button', { type: 'button', className: 'mh-btn', onClick: saveContext, disabled: busy }, h(Glyph, { name: 'save', size: 14 }), savingContext ? t('saving') : t('ocSaveContext'))
+                )
+              ),
+              error && h('div', { className: 'mh-inline-error', role: 'alert' }, error),
+              h('section', { className: 'mh-card mh-oc-chat' },
+                h('div', { className: 'mh-chat-messages', ref: messagesRef, role: 'log', 'aria-live': 'polite' },
+                  messages.length === 0 && !pendingUser && !sending && h('div', { className: 'mh-muted', style: { margin: 'auto', textAlign: 'center' } }, t('ocMessagesEmpty')),
+                  messages.map((item, index) => h('div', {
+                    key: `${item.at || ''}-${index}`, className: cx('mh-chat-msg', item.role === 'user' ? 'mh-chat-msg--user' : 'mh-chat-msg--assistant'),
+                  },
+                    h('span', { className: 'mh-chat-who' }, item.role === 'user' ? t('ocYou') : character.name),
+                    h('div', { className: 'mh-chat-bubble' }, item.content)
+                  )),
+                  pendingUser && h('div', { className: 'mh-chat-msg mh-chat-msg--user' },
+                    h('span', { className: 'mh-chat-who' }, t('ocYou')),
+                    h('div', { className: 'mh-chat-bubble mh-chat-bubble--pending' }, pendingUser)
+                  ),
+                  sending && h('div', { className: 'mh-chat-msg mh-chat-msg--assistant' },
+                    h('span', { className: 'mh-chat-who' }, character.name),
+                    h('div', { className: 'mh-chat-bubble mh-chat-bubble--typing' }, t('ocThinking'))
+                  )
+                ),
+                h('div', { className: 'mh-chat-composer' },
+                  h('textarea', {
+                    className: 'mh-textarea', value: message, onChange: (event) => setMessage(event.target.value),
+                    placeholder: t('ocInputPlaceholder', { name: character.name }), 'aria-label': t('ocInputPlaceholder', { name: character.name }),
+                    disabled: busy, rows: 2,
+                    onKeyDown: (event) => {
+                      if (event.key === 'Enter' && !event.shiftKey && !isComposing(event)) {
+                        event.preventDefault()
+                        void send()
+                      }
+                    },
+                  }),
+                  h('div', { className: 'mh-chat-composer-actions' },
+                    sending && h('button', { type: 'button', className: 'mh-btn', onClick: () => abortRef.current?.abort() }, t('cancel')),
+                    h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: send, disabled: busy || !message.trim() }, h(Glyph, { name: 'send', size: 15 }), sending ? t('ocSending') : t('ocSend'))
+                  )
+                ),
+                ocFile && h('div', { className: 'mh-muted' }, t('ocRecordFile', { file: ocFile }))
+              )
+            )
+          ),
+          clearDialog && h(ConfirmDialog, {
+            title: t('ocClearConfirmTitle'), message: t('ocClearConfirm', { name: character.name }),
+            confirmLabel: t('ocClear'), onConfirm: clearChat, onClose: () => setClearDialog(false),
+          }),
+          leaveAction && h(ConfirmDialog, {
+            title: t('discardChanges'), message: t('confirmDiscardOc'), confirmLabel: t('discardChanges'),
+            onConfirm: () => {
+              const action = leaveAction
+              removeDraft(ocDraftKey(bookId, character.id))
+              setLeaveAction(null)
+              action.run()
+            },
+            onClose: () => setLeaveAction(null),
           })
         )
       }
@@ -1910,12 +2575,12 @@ window.__ModuleLoader__.load({
           setBaseline(null)
         }
         const startNew = () => {
-          if (kind === 'character') beginEditing({ kind, name: '', personality: '', speechStyle: '', relations: '', background: '' })
+          if (kind === 'character') beginEditing({ kind, name: '', personality: '', speechStyle: '', relations: '', experience: '', background: '' })
           else beginEditing({ kind, title: '', content: '' })
         }
         const startEdit = (card) => {
           if (kind === 'character') {
-            beginEditing({ kind, id: card.id, name: card.name || '', personality: card.personality || '', speechStyle: card.speechStyle || '', relations: card.relations || '', background: card.background || '' })
+            beginEditing({ kind, id: card.id, name: card.name || '', personality: card.personality || '', speechStyle: card.speechStyle || '', relations: card.relations || '', experience: card.experience || '', background: card.background || '' })
           } else {
             beginEditing({ kind, id: card.id, title: card.title || '', content: card.content || '' })
           }
@@ -1958,7 +2623,7 @@ window.__ModuleLoader__.load({
 
         const cardTitle = (card) => kind === 'character' ? (card.name || t('unnamedCard')) : (card.title || t('unnamedCard'))
         const cardSnippet = (card) => {
-          if (kind === 'character') return card.personality || card.speechStyle || card.relations || t('noEntries')
+          if (kind === 'character') return card.personality || card.speechStyle || card.relations || card.experience || t('noEntries')
           return card.content || t('noEntries')
         }
 
@@ -2017,6 +2682,14 @@ window.__ModuleLoader__.load({
                       h('label', { className: 'mh-field' }, h('span', { className: 'mh-label' }, t('charPersonality')), h('textarea', { className: 'mh-textarea', value: editing.personality, onChange: (event) => setEditing({ ...editing, personality: event.target.value }), rows: 2, disabled: saving })),
                       h('label', { className: 'mh-field' }, h('span', { className: 'mh-label' }, t('charSpeech')), h('textarea', { className: 'mh-textarea', value: editing.speechStyle, onChange: (event) => setEditing({ ...editing, speechStyle: event.target.value }), rows: 2, disabled: saving })),
                       h('label', { className: 'mh-field' }, h('span', { className: 'mh-label' }, t('charRelations')), h('textarea', { className: 'mh-textarea', value: editing.relations, onChange: (event) => setEditing({ ...editing, relations: event.target.value }), rows: 3, disabled: saving })),
+                      h('label', { className: 'mh-field' },
+                        h('span', { className: 'mh-label' }, t('charExperience')),
+                        h('textarea', {
+                          className: 'mh-textarea', value: editing.experience,
+                          onChange: (event) => setEditing({ ...editing, experience: event.target.value }),
+                          placeholder: t('ocExperiencePlaceholder'), rows: 4, disabled: saving,
+                        })
+                      ),
                       h('label', { className: 'mh-field' }, h('span', { className: 'mh-label' }, t('charBackground')), h('textarea', { className: 'mh-textarea', value: editing.background, onChange: (event) => setEditing({ ...editing, background: event.target.value }), rows: 4, disabled: saving })),
                       h('div', { className: 'mh-form-actions' },
                         h('button', { type: 'button', className: 'mh-btn', onClick: () => guard(clearEditing), disabled: saving }, t('cancel')),
@@ -2083,6 +2756,7 @@ window.__ModuleLoader__.load({
             onBack: () => setView({ name: 'library' }),
             onOpenChapter: (chapterId) => setView({ name: 'chapter', bookId: view.bookId, chapterId }),
             onOpenSettings: () => setView({ name: 'settings', bookId: view.bookId }),
+            onOpenOc: () => setView({ name: 'oc', bookId: view.bookId }),
             onBookRenamed: (newBookId) => setView({ name: 'book', bookId: newBookId }),
             onDeleted: () => setView({ name: 'library' }),
             notify,
@@ -2097,6 +2771,13 @@ window.__ModuleLoader__.load({
           page = h(SettingsPage, {
             root, bookId: view.bookId,
             onBack: () => setView({ name: 'book', bookId: view.bookId }),
+            notify,
+          })
+        } else if (view.name === 'oc') {
+          page = h(OcPage, {
+            root, bookId: view.bookId,
+            onBack: () => setView({ name: 'book', bookId: view.bookId }),
+            onOpenSettings: () => setView({ name: 'settings', bookId: view.bookId }),
             notify,
           })
         } else {

@@ -22,9 +22,13 @@ import {
 import {
   CONTINUE_SYSTEM_PROMPT,
   POLISH_SYSTEM_PROMPT,
+  WRITE_SYSTEM_PROMPT,
   buildContinuePrompt,
+  buildOcSystemPrompt,
   buildPolishPrompt,
+  buildWritePrompt,
   normalizeOneParagraph,
+  parseWriteOptions,
   polishOutputIsUsable,
   stripModelFence,
 } from './lib/prompts.js'
@@ -172,7 +176,7 @@ function normalizeMetadata(value, fallbackTitle = '') {
   for (const card of metadata.characterCards) {
     if (!card || typeof card !== 'object') continue
     if (!card.id) card.id = randomUUID()
-    for (const key of ['name', 'personality', 'speechStyle', 'relations', 'background']) {
+    for (const key of ['name', 'personality', 'speechStyle', 'relations', 'experience', 'background']) {
       if (typeof card[key] !== 'string') card[key] = ''
     }
   }
@@ -263,10 +267,156 @@ function normalizeInstructions(value) {
   return text
 }
 
+function ocStemForName(name) {
+  let stem = String(name ?? '').trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '')
+  if (!stem) stem = '未命名人物'
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(stem)) stem = `_${stem}`
+  return stem.slice(0, 120) || '未命名人物'
+}
+
+function normalizeOcRecord(value, character) {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  const messages = Array.isArray(input.messages)
+    ? input.messages
+      .filter(message => message && typeof message === 'object'
+        && (message.role === 'user' || message.role === 'assistant')
+        && typeof message.content === 'string')
+      .map(message => ({
+        role: message.role,
+        content: message.content,
+        ...(typeof message.at === 'string' ? { at: message.at } : {}),
+        ...(message.role === 'assistant' && typeof message.provider === 'string' ? { provider: message.provider } : {}),
+        ...(message.role === 'assistant' && typeof message.model === 'string' ? { model: message.model } : {}),
+      }))
+    : []
+  const settingCardIds = Array.isArray(input.settingCardIds)
+    ? [...new Set(input.settingCardIds.filter(id => typeof id === 'string' && id.length > 0))]
+    : []
+  return {
+    version: 1,
+    characterId: character.id,
+    characterName: character.name,
+    createdAt: typeof input.createdAt === 'string' ? input.createdAt : nowIso(),
+    updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : nowIso(),
+    settingCardIds,
+    messages,
+  }
+}
+
+function validSettingIds(metadata, ids) {
+  const allowed = new Set(metadata.settingCards
+    .filter(card => card.kind === 'worldview' || card.kind === 'world')
+    .map(card => card.id))
+  return ids.filter(id => allowed.has(id))
+}
+
+async function ocRecordBelongsTo(file, character) {
+  try {
+    const data = JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, ''))
+    return Boolean(data && (data.characterId === character.id
+      || (!data.characterId && data.characterName === character.name)))
+  } catch {
+    return false
+  }
+}
+
+async function ocFileForCharacter(bookDir, character) {
+  const dir = join(bookDir, 'OC')
+  const base = ocStemForName(character.name)
+  const candidates = [base, `${base}~${character.id.slice(0, 8)}`, `${base}~${character.id}`]
+
+  // 1. Files named after the current character name.
+  for (const stem of candidates) {
+    const file = join(dir, `${stem}.json`)
+    if (await exists(file) && await ocRecordBelongsTo(file, character)) {
+      return { file, relative: `OC/${stem}.json`, stem }
+    }
+  }
+
+  // 2. A renamed/reused character keeps the same record: find it by characterId,
+  // even when the filename still carries the former name.
+  let entries = []
+  try {
+    entries = await fsp.readdir(dir, { withFileTypes: true })
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error
+  }
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue
+    const file = join(dir, entry.name)
+    if (await ocRecordBelongsTo(file, character)) {
+      const stem = entry.name.slice(0, -5)
+      return { file, relative: `OC/${entry.name}`, stem }
+    }
+  }
+
+  // 3. Otherwise use the first free filename for the current name. Damaged or
+  // foreign files under a candidate name are never reused.
+  for (const stem of candidates) {
+    const file = join(dir, `${stem}.json`)
+    if (!(await exists(file))) return { file, relative: `OC/${stem}.json`, stem }
+  }
+  const stem = `${base}~${character.id}`
+  return { file: join(dir, `${stem}.json`), relative: `OC/${stem}.json`, stem }
+}
+
+async function readOcRecord(file, character) {
+  if (!(await exists(file))) return { record: normalizeOcRecord({}, character), exists: false }
+  let parsed
+  try {
+    parsed = JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, ''))
+  } catch {
+    throw new WorkshopError('OC 对话记录不是有效的 JSON，请先修复或移走该文件', 409, 'oc-record-invalid')
+  }
+  return { record: normalizeOcRecord(parsed, character), exists: true }
+}
+
+function trimOcHistory(messages, maxMessages = 40, maxChars = 60000) {
+  let start = 0
+  let total = messages.reduce((sum, message) => sum + message.content.length, 0)
+  while (start < messages.length && (messages.length - start > maxMessages || total > maxChars)) {
+    total -= messages[start].content.length
+    start++
+  }
+  while (start < messages.length && messages[start].role !== 'user') start++
+  return messages.slice(start)
+}
+
+function buildOcModelMessages(history, newMessage, selection) {
+  const messages = trimOcHistory(history).map((message) => {
+    if (message.role === 'assistant') {
+      return {
+        id: randomUUID(),
+        role: 'assistant',
+        content: [{ type: 'text', text: message.content }],
+        source: {
+          kind: 'model',
+          provider: message.provider || selection.provider,
+          model: message.model || selection.model,
+        },
+      }
+    }
+    return {
+      id: randomUUID(),
+      role: 'user',
+      content: [{ type: 'text', text: message.content }],
+      source: { kind: 'user' },
+    }
+  })
+  messages.push({
+    id: randomUUID(),
+    role: 'user',
+    content: [{ type: 'text', text: newMessage }],
+    source: { kind: 'user' },
+  })
+  return messages
+}
+
 export class WorkshopService {
   constructor(ctx) {
     this.ctx = ctx
     this.proposals = new Map()
+    this.ocLocks = new Map()
     this.lifetime = new AbortController()
     this.writeQueue = Promise.resolve()
     this.disposed = false
@@ -277,6 +427,17 @@ export class WorkshopService {
     this.disposed = true
     this.lifetime.abort()
     this.proposals.clear()
+    this.ocLocks.clear()
+  }
+
+  withOcLock(key, operation) {
+    const previous = this.ocLocks.get(key) ?? Promise.resolve()
+    const run = previous.then(operation, operation)
+    const settled = run.then(() => undefined, () => undefined).finally(() => {
+      if (this.ocLocks.get(key) === settled) this.ocLocks.delete(key)
+    })
+    this.ocLocks.set(key, settled)
+    return run
   }
 
   enqueueWrite(operation) {
@@ -311,6 +472,12 @@ export class WorkshopService {
       case 'polish.acceptAll': return this.acceptAllPolish(input)
       case 'continue.generate': return this.generateContinue(input, callSignal)
       case 'continue.accept': return this.acceptContinue(input)
+      case 'write.generate': return this.generateWrite(input, callSignal)
+      case 'write.accept': return this.acceptWrite(input)
+      case 'oc.read': return this.readOc(input)
+      case 'oc.saveContext': return this.saveOcContext(input)
+      case 'oc.chat': return this.ocChat(input, callSignal)
+      case 'oc.clear': return this.clearOc(input)
       case 'proposal.discard': return this.discardProposal(input)
       default: throw new WorkshopError(`未知操作：${action}`, 404, 'unknown-action')
     }
@@ -635,10 +802,10 @@ export class WorkshopService {
   }
 
   async saveCard(payload) {
-    const { bookDir, metadata, bookId } = await this.requireBook(payload)
     const kind = String(payload.kind ?? '')
     const card = payload.card && typeof payload.card === 'object' ? payload.card : {}
     return this.enqueueWrite(async () => {
+      const { bookDir, metadata, bookId } = await this.requireBook(payload)
       if (kind === 'worldview' || kind === 'world') {
         const title = cleanText(card.title, '设定名称', { max: 100 })
         const content = String(card.content ?? '')
@@ -656,14 +823,15 @@ export class WorkshopService {
         }
       } else if (kind === 'character') {
         const name = cleanText(card.name, '人物姓名', { max: 100 })
+        const existing = card.id ? metadata.characterCards.find(item => item.id === card.id) : undefined
+        if (card.id && !existing) throw new WorkshopError('人物卡不存在', 404, 'card-not-found')
         const fields = {}
-        for (const [key, label] of [['personality', '性格'], ['speechStyle', '说话风格'], ['relations', '关系'], ['background', '背景补充']]) {
-          fields[key] = String(card[key] ?? '')
+        for (const [key, label] of [['personality', '性格'], ['speechStyle', '说话风格'], ['relations', '关系'], ['experience', '经历'], ['background', '背景补充']]) {
+          const raw = card[key]
+          fields[key] = raw === undefined && existing ? (existing[key] ?? '') : String(raw ?? '')
           if (fields[key].length > 50000) throw new WorkshopError(`${label}内容过长`, 400, 'card-too-long')
         }
-        if (card.id) {
-          const existing = metadata.characterCards.find(item => item.id === card.id)
-          if (!existing) throw new WorkshopError('人物卡不存在', 404, 'card-not-found')
+        if (existing) {
           existing.name = name
           Object.assign(existing, fields)
           existing.updatedAt = nowIso()
@@ -679,10 +847,10 @@ export class WorkshopService {
   }
 
   async deleteCard(payload) {
-    const { bookDir, metadata, bookId } = await this.requireBook(payload)
     const kind = String(payload.kind ?? '')
     const id = String(payload.id ?? '')
     return this.enqueueWrite(async () => {
+      const { bookDir, metadata, bookId } = await this.requireBook(payload)
       if (kind === 'worldview' || kind === 'world') {
         const before = metadata.settingCards.length
         metadata.settingCards = metadata.settingCards.filter(item => !(item.id === id && item.kind === kind))
@@ -723,6 +891,7 @@ export class WorkshopService {
         `说话风格：${card.speechStyle || '（未填写）'}`,
         `关系：${card.relations || '（未填写）'}`,
       ]
+      if (card.experience) lines.push(`经历：${card.experience}`)
       if (card.background) lines.push(`背景补充：${card.background}`)
       blocks.push({ label: `人物卡 · ${card.name}`, content: lines.join('\n') })
     }
@@ -776,12 +945,16 @@ export class WorkshopService {
     }
   }
 
-  async callModel(system, prompt, signal, maxTokens) {
-    signal.throwIfAborted()
+  resolveModelSelection() {
     const selection = this.ctx.agentDefaultModel?.currentSelection?.()
     if (!selection || !selection.provider || !selection.model) {
       throw new WorkshopError('当前没有可用的默认模型，请先在模型设置中选择模型', 503, 'model-unavailable')
     }
+    return selection
+  }
+
+  async callModelMessages(system, messages, signal, maxTokens, selection = this.resolveModelSelection()) {
+    signal.throwIfAborted()
     let prepared
     try {
       prepared = await this.ctx.llm.prepareCall({
@@ -796,7 +969,7 @@ export class WorkshopService {
     }
     const stream = prepared.stream({
       ...prepared.config,
-      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+      messages,
       system,
       tools: [],
       signal,
@@ -829,6 +1002,10 @@ export class WorkshopService {
     if (finish?.kind !== 'stop') throw new WorkshopError('模型没有正常完成输出', 502, 'model-error')
     if (!text.trim()) throw new WorkshopError('模型返回了空结果，请重试', 502, 'model-empty')
     return text
+  }
+
+  async callModel(system, prompt, signal, maxTokens) {
+    return this.callModelMessages(system, [{ role: 'user', content: [{ type: 'text', text: prompt }] }], signal, maxTokens)
   }
 
   async generatePolish(payload, signal) {
@@ -1033,6 +1210,214 @@ export class WorkshopService {
     })
   }
 
+  async generateWrite(payload, signal) {
+    const loaded = await this.loadChapter(payload)
+    const outline = String(payload.outline ?? '').trim()
+    if (!outline) throw new WorkshopError('请输入粗纲')
+    if (outline.length > 5000) throw new WorkshopError('粗纲过长（最多 5000 个字符）', 413, 'outline-too-long')
+    const instruction = normalizeInstructions(payload.instruction)
+    const contextBlocks = await this.buildInjectedContext(loaded, payload.context, { skipCurrentChapterTag: true })
+    const prompt = buildWritePrompt({ chapterText: loaded.content, outline, instruction, contextBlocks })
+    const raw = await this.callModel(WRITE_SYSTEM_PROMPT, prompt, signal, 3072)
+    const options = parseWriteOptions(raw).slice(0, 3)
+    if (options.length < 2) {
+      throw new WorkshopError('模型没有返回至少 2 个候选段落，请重新生成', 502, 'model-error')
+    }
+    this.pruneProposals()
+    const proposalId = randomUUID()
+    const proposal = {
+      kind: 'write',
+      id: proposalId,
+      root: loaded.root,
+      bookId: loaded.bookId,
+      chapterId: loaded.chapter.id,
+      filePath: loaded.full,
+      baseText: loaded.content,
+      options: options.map((text, index) => ({ id: `o${index + 1}`, text })),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    }
+    this.proposals.set(proposalId, proposal)
+    return {
+      proposalId,
+      type: 'write',
+      options: proposal.options,
+      backupName: `${basename(loaded.full)}.bak`,
+    }
+  }
+
+  async acceptWrite(payload) {
+    const proposal = this.requireProposal(payload.proposalId, 'write')
+    const option = proposal.options.find(item => item.id === String(payload.optionId ?? ''))
+    if (!option) throw new WorkshopError('请选择一个候选段落', 404, 'write-option-not-found')
+    return this.enqueueWrite(async () => {
+      const current = await fsp.readFile(proposal.filePath, 'utf8')
+      if (current !== proposal.baseText) {
+        throw new WorkshopError('章节正文已在别处发生变化，请重新生成后再采纳。', 409, 'chapter-changed')
+      }
+      const separator = current.length === 0 || current.endsWith('\n') ? '' : '\n'
+      const nextText = current + separator + option.text
+      const backupFull = await this.backupAndWrite(proposal.filePath, nextText)
+      proposal.baseText = nextText
+      proposal.updatedAt = Date.now()
+      this.proposals.delete(proposal.id)
+      return {
+        proposalId: proposal.id,
+        type: 'write',
+        changed: true,
+        chapterText: nextText,
+        backupPath: basename(backupFull),
+        optionId: option.id,
+      }
+    })
+  }
+
+  requireCharacter(metadata, characterId) {
+    const character = metadata.characterCards.find(card => card.id === characterId)
+    if (!character) throw new WorkshopError('人物卡不存在或已被删除', 404, 'character-not-found')
+    return character
+  }
+
+  normalizeOcContext(metadata, character, payload) {
+    const rawIds = Array.isArray(payload.settingCardIds) ? payload.settingCardIds : []
+    const settingCardIds = [...new Set(rawIds.filter(id => typeof id === 'string' && id.length > 0))]
+    for (const id of settingCardIds) {
+      const card = metadata.settingCards.find(item => item.id === id)
+      if (!card || (card.kind !== 'worldview' && card.kind !== 'world')) {
+        throw new WorkshopError('勾选的设定卡已不存在，请重新选择', 409, 'context-stale')
+      }
+    }
+    const experience = typeof payload.experience === 'string'
+      ? payload.experience
+      : (character.experience || '')
+    if (experience.length > 50000) throw new WorkshopError('人物经历过长（最多 5 万字符）', 413, 'experience-too-long')
+    return { settingCardIds, experience }
+  }
+
+  async readOc(payload) {
+    const { bookDir, metadata } = await this.requireBook(payload)
+    const character = this.requireCharacter(metadata, String(payload.characterId ?? ''))
+    const location = await ocFileForCharacter(bookDir, character)
+    const { record, exists: recordExists } = await readOcRecord(location.file, character)
+    record.settingCardIds = validSettingIds(metadata, record.settingCardIds)
+    return {
+      character,
+      metadata,
+      record,
+      ocFile: location.relative,
+      exists: recordExists,
+    }
+  }
+
+  async saveOcContext(payload) {
+    const base = await this.requireBook(payload)
+    const initialCharacter = this.requireCharacter(base.metadata, String(payload.characterId ?? ''))
+    return this.withOcLock(`${base.bookId}:${initialCharacter.id}`, () => this.enqueueWrite(async () => {
+      const { bookDir, metadata } = await this.requireBook(payload)
+      const character = this.requireCharacter(metadata, initialCharacter.id)
+      const location = await ocFileForCharacter(bookDir, character)
+      const { settingCardIds, experience } = this.normalizeOcContext(metadata, character, payload)
+      const experienceChanged = character.experience !== experience
+      if (experienceChanged) {
+        character.experience = experience
+        character.updatedAt = nowIso()
+      }
+      const { record } = await readOcRecord(location.file, character)
+      record.settingCardIds = settingCardIds
+      record.characterName = character.name
+      record.updatedAt = nowIso()
+      if (experienceChanged) await saveMetadata(bookDir, metadata)
+      await fsp.mkdir(dirname(location.file), { recursive: true })
+      await writeAtomic(location.file, `${JSON.stringify(record, null, 2)}\n`)
+      return { character, metadata, record, ocFile: location.relative }
+    }))
+  }
+
+  async ocChat(payload, signal) {
+    const message = String(payload.message ?? '').trim()
+    if (!message) throw new WorkshopError('请输入要对人物说的话')
+    if (message.length > 8000) throw new WorkshopError('单条消息过长（最多 8000 字符）', 413, 'message-too-long')
+    const base = await this.requireBook(payload)
+    const initialCharacter = this.requireCharacter(base.metadata, String(payload.characterId ?? ''))
+    return this.withOcLock(`${base.bookId}:${initialCharacter.id}`, async () => {
+      // Read the current metadata and record inside the write queue, so a
+      // concurrent card edit cannot be overwritten by an older snapshot.
+      const prepared = await this.enqueueWrite(async () => {
+        const { bookDir, metadata } = await this.requireBook(payload)
+        const character = this.requireCharacter(metadata, initialCharacter.id)
+        const location = await ocFileForCharacter(bookDir, character)
+        const { settingCardIds, experience } = this.normalizeOcContext(metadata, character, payload)
+        const experienceChanged = character.experience !== experience
+        if (experienceChanged) {
+          character.experience = experience
+          character.updatedAt = nowIso()
+        }
+        const { record } = await readOcRecord(location.file, character)
+        record.settingCardIds = settingCardIds
+        record.characterName = character.name
+        record.updatedAt = nowIso()
+
+        const selection = this.resolveModelSelection()
+        const selectedSettingCards = metadata.settingCards.filter(card => settingCardIds.includes(card.id))
+        const system = buildOcSystemPrompt({ character, settingCards: selectedSettingCards })
+        if (system.length > 400000) {
+          throw new WorkshopError('OC 对话上下文过长（超过 40 万字符），请减少设定卡内容或经历文本', 413, 'context-too-large')
+        }
+        const messages = buildOcModelMessages(record.messages, message, selection)
+
+        // Save the context/experience even if the model call below fails; the
+        // new user/assistant exchange is appended only after a successful reply.
+        if (experienceChanged) await saveMetadata(bookDir, metadata)
+        await fsp.mkdir(dirname(location.file), { recursive: true })
+        await writeAtomic(location.file, `${JSON.stringify(record, null, 2)}\n`)
+        return { bookDir, metadata, character, location, record, selection, system, messages }
+      })
+
+      const raw = await this.callModelMessages(prepared.system, prepared.messages, signal, 1200, prepared.selection)
+      const reply = stripModelFence(raw).trim()
+      if (!reply) throw new WorkshopError('模型返回了空回复，请重试', 502, 'model-empty')
+      const at = nowIso()
+      prepared.record.messages.push({ role: 'user', content: message, at })
+      prepared.record.messages.push({
+        role: 'assistant', content: reply, at,
+        provider: prepared.selection.provider, model: prepared.selection.model,
+      })
+      prepared.record.updatedAt = nowIso()
+      await this.enqueueWrite(async () => {
+        await writeAtomic(prepared.location.file, `${JSON.stringify(prepared.record, null, 2)}\n`)
+      })
+      return {
+        character: prepared.character,
+        metadata: prepared.metadata,
+        record: prepared.record,
+        ocFile: prepared.location.relative,
+        reply,
+      }
+    })
+  }
+
+  async clearOc(payload) {
+    const base = await this.requireBook(payload)
+    const initialCharacter = this.requireCharacter(base.metadata, String(payload.characterId ?? ''))
+    return this.withOcLock(`${base.bookId}:${initialCharacter.id}`, () => this.enqueueWrite(async () => {
+      const { bookDir, metadata } = await this.requireBook(payload)
+      const character = this.requireCharacter(metadata, initialCharacter.id)
+      const location = await ocFileForCharacter(bookDir, character)
+      const { record } = await readOcRecord(location.file, character)
+      const empty = normalizeOcRecord({ ...record, messages: [], updatedAt: nowIso() }, character)
+      empty.settingCardIds = validSettingIds(metadata, record.settingCardIds)
+      let backupPath = ''
+      if (await exists(location.file)) {
+        const backup = await this.backupAndWrite(location.file, `${JSON.stringify(empty, null, 2)}\n`)
+        backupPath = basename(backup)
+      } else {
+        await fsp.mkdir(dirname(location.file), { recursive: true })
+        await writeAtomic(location.file, `${JSON.stringify(empty, null, 2)}\n`)
+      }
+      return { character, metadata, record: empty, ocFile: location.relative, backupPath }
+    }))
+  }
+
   async backupAndWrite(file, content) {
     const backup = `${file}.bak`
     try {
@@ -1041,7 +1426,7 @@ export class WorkshopService {
       if (error?.code === 'ENOENT') await fsp.writeFile(backup, '', 'utf8')
       else throw error
     }
-    await fsp.writeFile(file, content, 'utf8')
+    await writeAtomic(file, content)
     return backup
   }
 

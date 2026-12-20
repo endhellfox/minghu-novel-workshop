@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Minghu's novel workshop",
-    "description": "Local TXT novel writing with books, volumes, chapters, setting cards, a manual context picker, AI polish diffs, continuation, and automatic backups before AI writes.",
+    "description": "Local TXT novel writing with books, volumes, chapters, setting cards, a manual context picker, AI polish diffs, continuation, write-for-me candidates, OC multi-turn chats with separate records, and automatic backups before AI writes.",
     "detail": "docs/DETAIL.md"
   }
 }
