@@ -179,6 +179,11 @@ function normalizeMetadata(value, fallbackTitle = '') {
     for (const key of ['name', 'personality', 'speechStyle', 'relations', 'experience', 'background']) {
       if (typeof card[key] !== 'string') card[key] = ''
     }
+    // Reference images are stored on the card but are for the author's eyes only:
+    // they are never read or injected into any generation context.
+    card.images = Array.isArray(card.images)
+      ? card.images.filter(image => typeof image === 'string' && image.length > 0)
+      : []
   }
   for (const [tag, file] of Object.entries(metadata.chapterTags)) {
     if (typeof file !== 'string') delete metadata.chapterTags[tag]
@@ -265,6 +270,30 @@ function normalizeInstructions(value) {
   const text = String(value ?? '').trim()
   if (text.length > 2000) throw new WorkshopError('附加要求过长（最多 2000 个字符）')
   return text
+}
+
+const MAX_CHARACTER_IMAGES = 8
+const MAX_IMAGE_DATA_URL_LENGTH = 8_000_000
+
+// Character reference images are base64 data URLs kept on the card. They exist
+// only so the author can look at them in the editor; nothing here ever feeds
+// them to a model.
+function normalizeImages(value) {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw new WorkshopError('人物图片格式不正确', 400, 'image-invalid')
+  const images = value.filter(item => typeof item === 'string' && item.length > 0)
+  if (images.length > MAX_CHARACTER_IMAGES) {
+    throw new WorkshopError(`人物图片最多 ${MAX_CHARACTER_IMAGES} 张`, 400, 'image-too-many')
+  }
+  for (const image of images) {
+    if (!/^data:image\/[a-z0-9.+-]+;base64,/i.test(image)) {
+      throw new WorkshopError('人物图片必须是 base64 图片数据', 400, 'image-invalid')
+    }
+    if (image.length > MAX_IMAGE_DATA_URL_LENGTH) {
+      throw new WorkshopError('单张人物图片过大，请压缩后重试', 400, 'image-too-large')
+    }
+  }
+  return images
 }
 
 function ocStemForName(name) {
@@ -831,6 +860,11 @@ export class WorkshopService {
           fields[key] = raw === undefined && existing ? (existing[key] ?? '') : String(raw ?? '')
           if (fields[key].length > 50000) throw new WorkshopError(`${label}内容过长`, 400, 'card-too-long')
         }
+        // Reference images are view-only: stored on the card, never injected into AI context.
+        const images = card.images === undefined && existing
+          ? (Array.isArray(existing.images) ? existing.images : [])
+          : normalizeImages(card.images)
+        fields.images = images
         if (existing) {
           existing.name = name
           Object.assign(existing, fields)

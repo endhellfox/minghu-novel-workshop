@@ -121,6 +121,11 @@ window.__ModuleLoader__.load({
       charRelations: '关系',
       charExperience: '经历',
       charBackground: '背景补充',
+      charImages: '立绘 / 参考图',
+      charImagesHint: '可添加角色立绘或参考图，仅你自己查看；这些图片不会发送给 AI。',
+      addImage: '添加图片',
+      removeImage: '移除图片',
+      imageAddFailed: '图片读取失败，请换一张试试',
       saveCard: '保存卡片',
       save: '保存',
       cancel: '取消',
@@ -320,6 +325,11 @@ window.__ModuleLoader__.load({
       charRelations: 'Relationships',
       charExperience: 'Experience',
       charBackground: 'Background',
+      charImages: 'Portrait / reference',
+      charImagesHint: 'Add portraits or reference images for your own viewing only; they are never sent to the AI.',
+      addImage: 'Add image',
+      removeImage: 'Remove image',
+      imageAddFailed: 'Could not read that image. Try another file.',
       saveCard: 'Save card',
       save: 'Save',
       cancel: 'Cancel',
@@ -502,6 +512,28 @@ window.__ModuleLoader__.load({
 .mh-label { color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 550; }
 .mh-form { display: flex; flex-direction: column; gap: 14px; }
 .mh-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.mh-char-images { display: flex; flex-direction: column; gap: 9px; }
+.mh-char-images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 9px; }
+.mh-char-image-tile {
+  position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 9px;
+  border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base);
+}
+.mh-char-image-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mh-char-image-remove {
+  position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; display: inline-flex;
+  align-items: center; justify-content: center; border: 0; border-radius: 6px; cursor: pointer;
+  background: color-mix(in srgb, var(--dsw-alias-bg-overlay) 88%, transparent); color: var(--dsw-alias-label-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
+}
+.mh-char-image-remove:hover:not(:disabled) { color: var(--dsw-alias-state-error-primary); }
+.mh-char-image-remove:disabled { opacity: .55; cursor: not-allowed; }
+.mh-char-image-add {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+  padding: 0 11px; border-radius: 8px; border: 1px dashed var(--dsw-alias-border-l2);
+  background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; align-self: flex-start;
+}
+.mh-char-image-add:hover:not(:disabled) { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); }
+.mh-char-image-add:disabled { opacity: .5; cursor: not-allowed; }
 .mh-inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mh-inline-form .mh-input { flex: 1; min-width: 180px; }
 .mh-volume { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; }
@@ -768,6 +800,39 @@ window.__ModuleLoader__.load({
       return date.toLocaleString()
     }
 
+    // Read a picked file as a data URL, downscaling large images so the card's
+    // metadata.json stays small. The result is stored on the card but never
+    // sent to the model.
+    function readImageDataUrl(file, maxDim = 1600, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = () => reject(new Error('read-failed'))
+        reader.onload = () => {
+          const source = String(reader.result || '')
+          if (!source) { reject(new Error('read-failed')); return }
+          const img = new Image()
+          img.onerror = () => reject(new Error('decode-failed'))
+          img.onload = () => {
+            const width = img.naturalWidth || img.width || 0
+            const height = img.naturalHeight || img.height || 0
+            if (!width || !height) { reject(new Error('decode-failed')); return }
+            if (width <= maxDim && height <= maxDim) { resolve(source); return }
+            const scale = Math.min(maxDim / width, maxDim / height)
+            const canvas = document.createElement('canvas')
+            canvas.width = Math.max(1, Math.round(width * scale))
+            canvas.height = Math.max(1, Math.round(height * scale))
+            const context = canvas.getContext('2d')
+            if (!context) { resolve(source); return }
+            context.drawImage(img, 0, 0, canvas.width, canvas.height)
+            try { resolve(canvas.toDataURL('image/jpeg', quality)) }
+            catch { resolve(source) }
+          }
+          img.src = source
+        }
+        reader.readAsDataURL(file)
+      })
+    }
+
     async function api(action, payload = {}, signal) {
       let response
       try {
@@ -832,6 +897,7 @@ window.__ModuleLoader__.load({
       refresh: 'M20 7v5h-5M4 17v-5h5M6.1 8.3A7 7 0 0118.8 7M17.9 15.7A7 7 0 015.2 17',
       tag: 'M4 4h7l9 9-7 7-9-9V4zM8 8h.01',
       close: 'M6 6l12 12M18 6L6 18',
+      image: 'M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM4 15l4.5-4.5 3 3L16 9l4 4M9 9h.01',
       check: 'M5 12l4.5 4.5L19 7',
       save: 'M5 4h11l3 3v13H5V4zM8 4v5h7V4M8 20v-6h8v6',
       book: 'M4 5h7a2 2 0 012 2v13a2 2 0 00-2-2H4V5zM20 5h-7a2 2 0 00-2 2v13a2 2 0 012-2h7V5z',
@@ -2511,6 +2577,8 @@ window.__ModuleLoader__.load({
         const [baseline, setBaseline] = useState(null)
         const [leaveAction, setLeaveAction] = useState(null)
         const [draftBookId, setDraftBookId] = useState(null)
+        const imageInputRef = useRef(null)
+        const [addingImages, setAddingImages] = useState(false)
 
         useEffect(() => {
           let cancelled = false
@@ -2575,12 +2643,12 @@ window.__ModuleLoader__.load({
           setBaseline(null)
         }
         const startNew = () => {
-          if (kind === 'character') beginEditing({ kind, name: '', personality: '', speechStyle: '', relations: '', experience: '', background: '' })
+          if (kind === 'character') beginEditing({ kind, name: '', personality: '', speechStyle: '', relations: '', experience: '', background: '', images: [] })
           else beginEditing({ kind, title: '', content: '' })
         }
         const startEdit = (card) => {
           if (kind === 'character') {
-            beginEditing({ kind, id: card.id, name: card.name || '', personality: card.personality || '', speechStyle: card.speechStyle || '', relations: card.relations || '', experience: card.experience || '', background: card.background || '' })
+            beginEditing({ kind, id: card.id, name: card.name || '', personality: card.personality || '', speechStyle: card.speechStyle || '', relations: card.relations || '', experience: card.experience || '', background: card.background || '', images: Array.isArray(card.images) ? card.images : [] })
           } else {
             beginEditing({ kind, id: card.id, title: card.title || '', content: card.content || '' })
           }
@@ -2609,6 +2677,28 @@ window.__ModuleLoader__.load({
             notify(t('cardSaved'), 'success')
           } catch (error) { notify(errorText(error), 'error') }
           finally { setSaving(false) }
+        }
+
+        const addImages = async (files) => {
+          if (!editing || editing.kind !== 'character' || !files || files.length === 0) return
+          setAddingImages(true)
+          try {
+            const current = Array.isArray(editing.images) ? editing.images : []
+            const next = current.slice()
+            for (const file of Array.from(files)) {
+              if (next.length >= 8) break
+              try {
+                const url = await readImageDataUrl(file)
+                next.push(url)
+              } catch {
+                notify(t('imageAddFailed'), 'error')
+              }
+            }
+            setEditing({ ...editing, images: next })
+          } finally {
+            setAddingImages(false)
+            if (imageInputRef.current) imageInputRef.current.value = ''
+          }
         }
 
         const deleteCard = async (id) => {
@@ -2691,6 +2781,32 @@ window.__ModuleLoader__.load({
                         })
                       ),
                       h('label', { className: 'mh-field' }, h('span', { className: 'mh-label' }, t('charBackground')), h('textarea', { className: 'mh-textarea', value: editing.background, onChange: (event) => setEditing({ ...editing, background: event.target.value }), rows: 4, disabled: saving })),
+                      h('div', { className: 'mh-field' },
+                        h('span', { className: 'mh-label' }, t('charImages')),
+                        h('span', { className: 'mh-section-sub' }, t('charImagesHint')),
+                        h('div', { className: 'mh-char-images' },
+                          (Array.isArray(editing.images) && editing.images.length > 0) && h('div', { className: 'mh-char-images-grid' },
+                            editing.images.map((url, index) => h('div', { className: 'mh-char-image-tile', key: index },
+                              h('img', { src: url, alt: `${t('charImages')} ${index + 1}` }),
+                              h('button', {
+                                type: 'button', className: 'mh-char-image-remove', disabled: saving,
+                                'aria-label': t('removeImage'), title: t('removeImage'),
+                                onClick: () => setEditing({ ...editing, images: editing.images.filter((_, i) => i !== index) }),
+                              }, h(Glyph, { name: 'close', size: 13 }))
+                            ))
+                          ),
+                          h('input', {
+                            ref: imageInputRef, type: 'file', multiple: true, accept: 'image/*',
+                            style: { display: 'none' }, disabled: saving || addingImages,
+                            onChange: (event) => addImages(event.target.files),
+                          }),
+                          h('button', {
+                            type: 'button', className: 'mh-char-image-add',
+                            disabled: saving || addingImages || (Array.isArray(editing.images) && editing.images.length >= 8),
+                            onClick: () => { if (imageInputRef.current) imageInputRef.current.click() },
+                          }, h(Glyph, { name: 'image', size: 15 }), addingImages ? t('working') : t('addImage'))
+                        )
+                      ),
                       h('div', { className: 'mh-form-actions' },
                         h('button', { type: 'button', className: 'mh-btn', onClick: () => guard(clearEditing), disabled: saving }, t('cancel')),
                         h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: saveCard, disabled: saving || !editing.name.trim() }, saving ? t('working') : t('saveCard'))

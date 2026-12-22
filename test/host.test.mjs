@@ -238,6 +238,47 @@ test('character experience is injected into OC and only into manual character-ca
   }
 })
 
+test('character reference images are stored but never injected into AI context', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-img-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  try {
+    const created = await service.dispatch('book.create', { root, title: '图片测试' }, signal)
+    const bookId = created.bookId
+    const chapterId = created.metadata.volumes[0].chapters[0].id
+    await service.dispatch('chapter.save', { root, bookId, chapterId, content: '正文。' }, signal)
+
+    const imageUrl = 'data:image/png;base64,FAKEIMAGE'
+    const saved = await service.dispatch('card.save', {
+      root, bookId, kind: 'character',
+      card: { name: '带图人物', personality: '冷静专属标记', images: [imageUrl] },
+    }, signal)
+    const character = saved.metadata.characterCards.find(card => card.name === '带图人物')
+    assert.deepEqual(character.images, [imageUrl])
+    const persisted = JSON.parse(await fsp.readFile(join(root, bookId, 'metadata.json'), 'utf8'))
+    assert.deepEqual(persisted.characterCards[0].images, [imageUrl])
+
+    // Selecting the character must inject its text fields but not its image data.
+    state.responder.text = '续写的正文。'
+    const result = await service.dispatch('continue.generate', {
+      root, bookId, chapterId, instruction: '', context: { characterIds: [character.id] },
+    }, signal)
+    const call = state.calls.at(-1)
+    assert.equal(call.promptAll.includes('冷静专属标记'), true)
+    assert.equal(call.promptAll.includes('data:image/'), false)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    // Images are validated and bounded.
+    await assert.rejects(
+      service.dispatch('card.save', { root, bookId, kind: 'character', card: { name: '坏图', images: ['https://example.com/x.png'] } }, signal),
+      /base64 图片数据/,
+    )
+  } finally {
+    service.dispose()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
 test('write for me generates 2-3 options, respects tags, and writes the chosen option with backup', async () => {
   const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-write-'))
   const service = new WorkshopService(fakeCtx())
