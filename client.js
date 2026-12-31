@@ -66,6 +66,11 @@ window.__ModuleLoader__.load({
       ocRecordFile: '记录文件：{file}',
       ocYou: '你',
       ocSettingsSelected: '已选 {n} 张设定卡',
+      ocBackground: '聊天背景',
+      ocBackgroundNone: '不使用',
+      ocBackgroundHint: '选择一张人物卡图片作为聊天背景（仅界面显示，不会发送给 AI）。',
+      ocBackgroundEmpty: '人物卡暂无图片，可在“编辑设定”中添加。',
+      ocBackgroundUse: '用第 {n} 张图片作为聊天背景',
       writeForMe: '帮你写',
       writeOutlineLabel: '粗纲',
       writeOutlinePlaceholder: '写下这一段想发生什么……',
@@ -126,6 +131,10 @@ window.__ModuleLoader__.load({
       addImage: '添加图片',
       removeImage: '移除图片',
       imageAddFailed: '图片读取失败，请换一张试试',
+      viewPortrait: '鉴赏立绘',
+      viewPortraitHint: '点击图片放大观看，可用键盘左右方向键切换。',
+      prevImage: '上一张',
+      nextImage: '下一张',
       saveCard: '保存卡片',
       save: '保存',
       cancel: '取消',
@@ -166,6 +175,14 @@ window.__ModuleLoader__.load({
       unnamedCard: '未命名',
       selectedOriginal: '选中原文（只读）',
       polishResult: '润色结果',
+      review: 'AI 评价 / 诊断',
+      reviewTitle: 'AI 评价 / 诊断',
+      reviewing: '评价中…',
+      reviewHint: '独立调用模型，对这段文字给出薄弱点诊断、优点、问题与修改建议；不会改动正文，也不影响润色请求。',
+      reviewEmpty: '还没有评价。',
+      polishDiagnosis: '薄弱点诊断',
+      polishChanges: '修改清单',
+      polishChangeReason: '原因：{reason}',
       diffLegendInsert: '新增',
       diffLegendModify: '修改',
       diffLegendDelete: '删除',
@@ -270,6 +287,11 @@ window.__ModuleLoader__.load({
       ocRecordFile: 'Record file: {file}',
       ocYou: 'You',
       ocSettingsSelected: '{n} setting cards selected',
+      ocBackground: 'Chat background',
+      ocBackgroundNone: 'None',
+      ocBackgroundHint: 'Use a character image as the chat background (display only; never sent to the AI).',
+      ocBackgroundEmpty: 'This character has no images yet. Add some in Edit settings.',
+      ocBackgroundUse: 'Use image {n} as the chat background',
       writeForMe: 'Write for me',
       writeOutlineLabel: 'Rough outline',
       writeOutlinePlaceholder: 'What should happen in this passage…',
@@ -330,6 +352,10 @@ window.__ModuleLoader__.load({
       addImage: 'Add image',
       removeImage: 'Remove image',
       imageAddFailed: 'Could not read that image. Try another file.',
+      viewPortrait: 'View portrait',
+      viewPortraitHint: 'Click an image to enlarge; use the Left/Right arrow keys to switch.',
+      prevImage: 'Previous image',
+      nextImage: 'Next image',
       saveCard: 'Save card',
       save: 'Save',
       cancel: 'Cancel',
@@ -370,6 +396,14 @@ window.__ModuleLoader__.load({
       unnamedCard: 'Untitled',
       selectedOriginal: 'Selected original (read-only)',
       polishResult: 'Polish result',
+      review: 'AI review / diagnosis',
+      reviewTitle: 'AI review / diagnosis',
+      reviewing: 'Reviewing…',
+      reviewHint: 'A separate model call: diagnose weaknesses and suggest improvements without changing the text or affecting polish.',
+      reviewEmpty: 'No review yet.',
+      polishDiagnosis: 'Weakness diagnosis',
+      polishChanges: 'Change list',
+      polishChangeReason: 'Why: {reason}',
       diffLegendInsert: 'Added',
       diffLegendModify: 'Modified',
       diffLegendDelete: 'Deleted',
@@ -534,6 +568,60 @@ window.__ModuleLoader__.load({
 }
 .mh-char-image-add:hover:not(:disabled) { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); }
 .mh-char-image-add:disabled { opacity: .5; cursor: not-allowed; }
+.mh-char-image-open {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent;
+  display: block; cursor: zoom-in; color: inherit;
+}
+.mh-char-image-open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mh-char-image-open:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.mh-char-image-open:disabled { cursor: default; }
+.mh-char-image-remove { z-index: 1; }
+.mh-lightbox-backdrop {
+  position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 8, 12, .82); backdrop-filter: blur(4px);
+}
+.mh-lightbox { width: min(1200px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.mh-lightbox-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 10px; color: #fff; }
+.mh-lightbox-title { font-weight: 600; overflow-wrap: anywhere; }
+.mh-lightbox-counter { margin-left: auto; font-size: 12px; opacity: .8; }
+.mh-lightbox-head .mh-icon-btn { color: #fff; }
+.mh-lightbox-head .mh-icon-btn:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .16); }
+.mh-lightbox-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.mh-lightbox-img {
+  max-width: 100%; max-height: 82vh; object-fit: contain; display: block; border-radius: 10px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .5); background: rgba(0, 0, 0, .2);
+}
+.mh-lightbox-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: inline-flex;
+  align-items: center; justify-content: center; border: 0; border-radius: 999px; cursor: pointer;
+  background: rgba(0, 0, 0, .5); color: #fff;
+}
+.mh-lightbox-nav:hover { background: rgba(0, 0, 0, .72); }
+.mh-oc-bg-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mh-oc-bg-options { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mh-oc-bg-option {
+  border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary);
+  border-radius: 7px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.mh-oc-bg-option:hover:not(:disabled) { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, var(--dsw-alias-border-l2)); }
+.mh-oc-bg-option.is-active {
+  border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1));
+}
+.mh-oc-bg-option:disabled { opacity: .5; cursor: not-allowed; }
+.mh-oc-bg-thumb { padding: 0; width: 34px; height: 44px; overflow: hidden; border-radius: 6px; }
+.mh-oc-bg-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mh-chat-messages--bg { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, var(--dsw-alias-border-l2)); }
+.mh-review {
+  margin: 0; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px;
+  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+  white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.75;
+  max-height: 40vh; overflow: auto;
+}
+.mh-change-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.65; }
+.mh-change-item { overflow-wrap: anywhere; }
+.mh-change-action { font-weight: 600; color: var(--dsw-alias-brand-primary); }
+.mh-change-reason { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .mh-inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mh-inline-form .mh-input { flex: 1; min-width: 180px; }
 .mh-volume { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; }
@@ -787,6 +875,23 @@ window.__ModuleLoader__.load({
     function ocDraftKey(bookId, characterId) {
       return `minghu-novel-workshop.draft.oc.${bookId}.${characterId}`
     }
+    function ocBgKey(bookId, characterId) {
+      return `minghu-novel-workshop.ocbg.${bookId}.${characterId}`
+    }
+    function readOcBg(key) {
+      try {
+        const raw = window.localStorage.getItem(key)
+        if (raw === null || raw === '') return -1
+        const value = Number(raw)
+        return Number.isInteger(value) && value >= 0 ? value : -1
+      } catch { return -1 }
+    }
+    function writeOcBg(key, index) {
+      try {
+        if (Number.isInteger(index) && index >= 0) window.localStorage.setItem(key, String(index))
+        else window.localStorage.removeItem(key)
+      } catch { /* local storage is optional */ }
+    }
     function errorText(error) {
       return error && error.message ? error.message : String(error)
     }
@@ -1038,6 +1143,47 @@ window.__ModuleLoader__.load({
         )
       }
 
+      // Full-screen portrait viewer with prev/next navigation for character images.
+      function ImageLightbox({ images, index, title, onIndex, onClose }) {
+        const count = images.length
+        useEffect(() => {
+          const handler = (event) => {
+            if (event.key === 'Escape') { event.preventDefault(); onClose() }
+            else if (event.key === 'ArrowLeft' && count > 1) { event.preventDefault(); onIndex((index - 1 + count) % count) }
+            else if (event.key === 'ArrowRight' && count > 1) { event.preventDefault(); onIndex((index + 1) % count) }
+          }
+          document.addEventListener('keydown', handler, true)
+          return () => document.removeEventListener('keydown', handler, true)
+        }, [index, count, onIndex, onClose])
+        const url = images[index]
+        if (!url) return null
+        return h('div', {
+          className: 'mh-lightbox-backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || t('viewPortrait'),
+          onMouseDown: (event) => { if (event.target === event.currentTarget) onClose() },
+        },
+          h('div', { className: 'mh-lightbox' },
+            h('div', { className: 'mh-lightbox-head' },
+              h('span', { className: 'mh-lightbox-title' }, title || ''),
+              h('span', { className: 'mh-lightbox-counter' }, `${index + 1} / ${count}`),
+              h('button', { type: 'button', className: 'mh-icon-btn', onClick: onClose, 'aria-label': t('close') }, h(Glyph, { name: 'close', size: 16 }))
+            ),
+            h('div', { className: 'mh-lightbox-stage' },
+              count > 1 && h('button', {
+                type: 'button', className: 'mh-lightbox-nav', style: { left: 10 },
+                'aria-label': t('prevImage'), title: t('prevImage'),
+                onClick: () => onIndex((index - 1 + count) % count),
+              }, h(Glyph, { name: 'arrowLeft', size: 18 })),
+              h('img', { className: 'mh-lightbox-img', src: url, alt: `${title || t('viewPortrait')} ${index + 1}` }),
+              count > 1 && h('button', {
+                type: 'button', className: 'mh-lightbox-nav', style: { right: 10 },
+                'aria-label': t('nextImage'), title: t('nextImage'),
+                onClick: () => onIndex((index + 1) % count),
+              }, h(Glyph, { name: 'chevronRight', size: 18 }))
+            )
+          )
+        )
+      }
+
       function ContextSelector({ metadata, selected, onChange, currentFile, hasPrevious = true, allowCurrentTag = true, disabled = false }) {
         const settingCards = metadata.settingCards || []
         const characterCards = metadata.characterCards || []
@@ -1224,10 +1370,17 @@ window.__ModuleLoader__.load({
         const [deciding, setDeciding] = useState(null)
         const [lastBackup, setLastBackup] = useState('')
         const [generateError, setGenerateError] = useState('')
+        const [review, setReview] = useState('')
+        const [reviewing, setReviewing] = useState(false)
+        const [reviewError, setReviewError] = useState('')
         const abortRef = useRef(null)
-        const busy = generating || Boolean(deciding)
+        const reviewAbortRef = useRef(null)
+        const busy = generating || Boolean(deciding) || reviewing
 
-        useEffect(() => () => { abortRef.current?.abort() }, [])
+        useEffect(() => () => {
+          abortRef.current?.abort()
+          reviewAbortRef.current?.abort()
+        }, [])
 
         const close = async () => {
           if (busy) return
@@ -1238,7 +1391,7 @@ window.__ModuleLoader__.load({
         }
 
         const generate = async () => {
-          if (generating || deciding) return
+          if (generating || deciding || reviewing) return
           const controller = new AbortController()
           abortRef.current = controller
           setGenerating(true)
@@ -1267,6 +1420,37 @@ window.__ModuleLoader__.load({
 
         const cancelGenerate = () => {
           abortRef.current?.abort()
+        }
+
+        const evaluate = async () => {
+          if (generating || deciding || reviewing) return
+          const controller = new AbortController()
+          reviewAbortRef.current = controller
+          setReviewing(true)
+          setReviewError('')
+          setReview('')
+          try {
+            const result = await api('polish.review', {
+              root, bookId, chapterId,
+              start: selection.start, end: selection.end, selection: selection.text,
+              instruction, context: selectedContextPayload(selected),
+            }, controller.signal)
+            if (!controller.signal.aborted) setReview(result.review || '')
+          } catch (error) {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+              setReviewError('')
+            } else {
+              setReviewError(errorText(error))
+              notify(errorText(error), 'error')
+            }
+          } finally {
+            if (reviewAbortRef.current === controller) reviewAbortRef.current = null
+            setReviewing(false)
+          }
+        }
+
+        const cancelReview = () => {
+          reviewAbortRef.current?.abort()
         }
 
         const decide = async (hunkId, decision) => {
@@ -1319,18 +1503,31 @@ window.__ModuleLoader__.load({
             h('span', { className: 'mh-label' }, t('instructionLabel')),
             h('textarea', { className: 'mh-textarea', value: instruction, onChange: (event) => setInstruction(event.target.value), placeholder: t('polishInstructionPlaceholder'), disabled: generating, rows: 2, 'data-autofocus': 'true' })
           ),
-          h(ContextSelector, { metadata, selected, onChange: setSelected, currentFile, hasPrevious, allowCurrentTag: true, disabled: generating || Boolean(deciding) }),
+          h(ContextSelector, { metadata, selected, onChange: setSelected, currentFile, hasPrevious, allowCurrentTag: true, disabled: busy }),
           h('div', { className: 'mh-form-actions', style: { justifyContent: 'flex-start' } },
             h('button', {
               type: 'button', className: 'mh-btn mh-btn-primary', onClick: generate,
-              disabled: generating || Boolean(deciding) || hasAccepted,
+              disabled: busy || hasAccepted,
               title: hasAccepted ? t('selectionChanged') : undefined,
             },
               h(Glyph, { name: 'spark', size: 16 }), generating ? t('generating') : (proposal ? t('regenerate') : t('generate'))
             ),
-            generating && h('button', { type: 'button', className: 'mh-btn', onClick: cancelGenerate, disabled: Boolean(deciding) }, t('cancelGeneration'))
+            h('button', {
+              type: 'button', className: 'mh-btn', onClick: evaluate, disabled: busy || hasAccepted,
+              title: hasAccepted ? t('selectionChanged') : t('reviewHint'),
+            }, h(Glyph, { name: 'chat', size: 15 }), reviewing ? t('reviewing') : t('review')),
+            generating && h('button', { type: 'button', className: 'mh-btn', onClick: cancelGenerate, disabled: Boolean(deciding) || reviewing }, t('cancelGeneration')),
+            reviewing && h('button', { type: 'button', className: 'mh-btn', onClick: cancelReview, disabled: Boolean(deciding) || generating }, t('cancel'))
           ),
+          h('div', { className: 'mh-muted', style: { margin: '-4px 0 0' } }, t('reviewHint')),
           generateError && h('div', { className: 'mh-inline-error', role: 'alert' }, generateError),
+          reviewError && h('div', { className: 'mh-inline-error', role: 'alert' }, reviewError),
+          (review || reviewing) && h('div', { className: 'mh-panel-section' },
+            h('div', { className: 'mh-panel-label' }, t('reviewTitle')),
+            reviewing
+              ? h('div', { className: 'mh-muted' }, t('reviewing'))
+              : h('pre', { className: 'mh-review' }, review)
+          ),
           proposal && h('div', { className: 'mh-panel-section' },
             h('div', { className: 'mh-section-head' },
               h('div', { className: 'mh-panel-label' }, t('polishResult')),
@@ -2200,6 +2397,7 @@ window.__ModuleLoader__.load({
         const [leaveAction, setLeaveAction] = useState(null)
         const [error, setError] = useState('')
         const [pendingUser, setPendingUser] = useState('')
+        const [bgIndex, setBgIndex] = useState(-1)
         const abortRef = useRef(null)
         const messagesRef = useRef(null)
 
@@ -2262,6 +2460,9 @@ window.__ModuleLoader__.load({
             setExperience(nextExperience)
             setMessage('')
             setPendingUser('')
+            const images = Array.isArray(result.character.images) ? result.character.images : []
+            const savedBg = readOcBg(ocBgKey(bookId, characterId))
+            setBgIndex(savedBg >= 0 && savedBg < images.length ? savedBg : -1)
           } catch (caught) {
             setError(errorText(caught))
             notify(errorText(caught), 'error')
@@ -2281,6 +2482,7 @@ window.__ModuleLoader__.load({
           setMessage('')
           setPendingUser('')
           setError('')
+          setBgIndex(-1)
         }
 
         const toggleSetting = (id, checked) => {
@@ -2382,6 +2584,21 @@ window.__ModuleLoader__.load({
         const characters = metadata ? (metadata.characterCards || []) : []
         const messages = record ? (record.messages || []) : []
         const busy = sending || savingContext || clearing
+        const characterImages = character && Array.isArray(character.images) ? character.images : []
+        const bgImage = bgIndex >= 0 && bgIndex < characterImages.length ? characterImages[bgIndex] : ''
+        const chatBackgroundStyle = bgImage
+          ? {
+            backgroundImage: `linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 58%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 58%, transparent)), url(${JSON.stringify(bgImage)})`,
+            backgroundSize: 'cover, cover',
+            backgroundPosition: 'center, center',
+            backgroundRepeat: 'no-repeat, no-repeat',
+          }
+          : undefined
+        const chooseBackground = (index) => {
+          if (!character) return
+          setBgIndex(index)
+          writeOcBg(ocBgKey(bookId, character.id), index)
+        }
         const savedSettingIds = record ? (record.settingCardIds || []) : []
         const settingsDirty = Boolean(character)
           && (settingIds.size !== savedSettingIds.length || savedSettingIds.some(id => !settingIds.has(id)))
@@ -2512,7 +2729,22 @@ window.__ModuleLoader__.load({
               ),
               error && h('div', { className: 'mh-inline-error', role: 'alert' }, error),
               h('section', { className: 'mh-card mh-oc-chat' },
-                h('div', { className: 'mh-chat-messages', ref: messagesRef, role: 'log', 'aria-live': 'polite' },
+                h('div', { className: 'mh-oc-bg-picker' },
+                  h('span', { className: 'mh-label' }, t('ocBackground')),
+                  h('div', { className: 'mh-oc-bg-options' },
+                    h('button', {
+                      type: 'button', className: cx('mh-oc-bg-option', bgIndex < 0 && 'is-active'), disabled: busy,
+                      onClick: () => chooseBackground(-1),
+                    }, t('ocBackgroundNone')),
+                    characterImages.map((url, index) => h('button', {
+                      type: 'button', key: index, className: cx('mh-oc-bg-option mh-oc-bg-thumb', bgIndex === index && 'is-active'),
+                      disabled: busy, title: t('ocBackgroundUse', { n: index + 1 }), 'aria-label': t('ocBackgroundUse', { n: index + 1 }),
+                      onClick: () => chooseBackground(index),
+                    }, h('img', { src: url, alt: '' })))
+                  ),
+                  h('span', { className: 'mh-muted', style: { fontSize: 12 } }, characterImages.length === 0 ? t('ocBackgroundEmpty') : t('ocBackgroundHint'))
+                ),
+                h('div', { className: cx('mh-chat-messages', bgImage && 'mh-chat-messages--bg'), style: chatBackgroundStyle, ref: messagesRef, role: 'log', 'aria-live': 'polite' },
                   messages.length === 0 && !pendingUser && !sending && h('div', { className: 'mh-muted', style: { margin: 'auto', textAlign: 'center' } }, t('ocMessagesEmpty')),
                   messages.map((item, index) => h('div', {
                     key: `${item.at || ''}-${index}`, className: cx('mh-chat-msg', item.role === 'user' ? 'mh-chat-msg--user' : 'mh-chat-msg--assistant'),
@@ -2579,6 +2811,7 @@ window.__ModuleLoader__.load({
         const [draftBookId, setDraftBookId] = useState(null)
         const imageInputRef = useRef(null)
         const [addingImages, setAddingImages] = useState(false)
+        const [previewIndex, setPreviewIndex] = useState(null)
 
         useEffect(() => {
           let cancelled = false
@@ -2634,11 +2867,13 @@ window.__ModuleLoader__.load({
           else run()
         }
         const beginEditing = (next) => {
+          setPreviewIndex(null)
           setEditing(next)
           setBaseline({ ...next })
         }
         const clearEditing = () => {
           removeDraft(settingsDraftKey(bookId))
+          setPreviewIndex(null)
           setEditing(null)
           setBaseline(null)
         }
@@ -2782,16 +3017,31 @@ window.__ModuleLoader__.load({
                       ),
                       h('label', { className: 'mh-field' }, h('span', { className: 'mh-label' }, t('charBackground')), h('textarea', { className: 'mh-textarea', value: editing.background, onChange: (event) => setEditing({ ...editing, background: event.target.value }), rows: 4, disabled: saving })),
                       h('div', { className: 'mh-field' },
-                        h('span', { className: 'mh-label' }, t('charImages')),
-                        h('span', { className: 'mh-section-sub' }, t('charImagesHint')),
+                        h('div', { className: 'mh-section-head' },
+                          h('div', null,
+                            h('span', { className: 'mh-label' }, t('charImages')),
+                            h('span', { className: 'mh-section-sub', style: { display: 'block' } }, t('charImagesHint'))
+                          ),
+                          (Array.isArray(editing.images) && editing.images.length > 0) && h('button', {
+                            type: 'button', className: 'mh-btn mh-btn-small', disabled: saving, title: t('viewPortraitHint'),
+                            onClick: () => setPreviewIndex(0),
+                          }, h(Glyph, { name: 'image', size: 14 }), t('viewPortrait'))
+                        ),
                         h('div', { className: 'mh-char-images' },
                           (Array.isArray(editing.images) && editing.images.length > 0) && h('div', { className: 'mh-char-images-grid' },
                             editing.images.map((url, index) => h('div', { className: 'mh-char-image-tile', key: index },
-                              h('img', { src: url, alt: `${t('charImages')} ${index + 1}` }),
+                              h('button', {
+                                type: 'button', className: 'mh-char-image-open', disabled: saving,
+                                title: t('viewPortrait'), 'aria-label': `${t('viewPortrait')} ${index + 1}`,
+                                onClick: () => setPreviewIndex(index),
+                              }, h('img', { src: url, alt: `${t('charImages')} ${index + 1}` })),
                               h('button', {
                                 type: 'button', className: 'mh-char-image-remove', disabled: saving,
                                 'aria-label': t('removeImage'), title: t('removeImage'),
-                                onClick: () => setEditing({ ...editing, images: editing.images.filter((_, i) => i !== index) }),
+                                onClick: () => {
+                                  setEditing({ ...editing, images: editing.images.filter((_, i) => i !== index) })
+                                  setPreviewIndex(null)
+                                },
                               }, h(Glyph, { name: 'close', size: 13 }))
                             ))
                           ),
@@ -2839,6 +3089,13 @@ window.__ModuleLoader__.load({
               action.run()
             },
             onClose: () => setLeaveAction(null),
+          }),
+          previewIndex !== null && editing && Array.isArray(editing.images) && editing.images.length > 0 && h(ImageLightbox, {
+            images: editing.images,
+            index: Math.min(previewIndex, editing.images.length - 1),
+            title: editing.name || t('unnamedCard'),
+            onIndex: setPreviewIndex,
+            onClose: () => setPreviewIndex(null),
           })
         )
       }

@@ -22,12 +22,15 @@ import {
 import {
   CONTINUE_SYSTEM_PROMPT,
   POLISH_SYSTEM_PROMPT,
+  REVIEW_SYSTEM_PROMPT,
   WRITE_SYSTEM_PROMPT,
   buildContinuePrompt,
   buildOcSystemPrompt,
   buildPolishPrompt,
+  buildReviewPrompt,
   buildWritePrompt,
   normalizeOneParagraph,
+  parsePolishResult,
   parseWriteOptions,
   polishOutputIsUsable,
   stripModelFence,
@@ -497,6 +500,7 @@ export class WorkshopService {
       case 'card.save': return this.saveCard(input)
       case 'card.delete': return this.deleteCard(input)
       case 'polish.generate': return this.generatePolish(input, callSignal)
+      case 'polish.review': return this.generateReview(input, callSignal)
       case 'polish.decide': return this.decidePolish(input)
       case 'polish.acceptAll': return this.acceptAllPolish(input)
       case 'continue.generate': return this.generateContinue(input, callSignal)
@@ -927,7 +931,8 @@ export class WorkshopService {
       ]
       if (card.experience) lines.push(`经历：${card.experience}`)
       if (card.background) lines.push(`背景补充：${card.background}`)
-      blocks.push({ label: `人物卡 · ${card.name}`, content: lines.join('\n') })
+      const backgroundNote = '（以下人物卡仅作背景参考：只可用于保持已出场人物的既有设定与语气，禁止据此提前写入尚未发生的剧情、尚未见面的人物关系、未来称呼或未揭示的设定；只写当前原文时间点之前已发生或正在发生的内容，当前原文未出场的人物不要主动描写。）'
+      blocks.push({ label: `人物卡 · ${card.name}`, content: `${backgroundNote}\n${lines.join('\n')}` })
     }
 
     if (context.includePrevChapter) {
@@ -1059,16 +1064,27 @@ export class WorkshopService {
     const instruction = normalizeInstructions(payload.instruction)
     const contextBlocks = await this.buildInjectedContext(loaded, payload.context)
     const prompt = buildPolishPrompt({ selection, instruction, contextBlocks })
-    const outputBudget = Math.min(16384, Math.max(2048, Math.ceil(selection.length * 1.6) + 512))
-    const raw = await this.callModel(POLISH_SYSTEM_PROMPT, prompt, signal, outputBudget)
-    const revised = stripModelFence(raw)
-    if (!polishOutputIsUsable(selection, revised)) {
-      throw new WorkshopError('模型返回了空结果，请重试', 502, 'model-empty')
+    // Pure-text polish no longer carries diagnosis / change-list JSON, but keep
+    // a generous dynamic budget so a ~3000-character Chinese passage is not cut off.
+    const outputBudget = Math.min(16384, Math.max(8192, Math.ceil(selection.length * 2.4) + 2048))
+    const sameText = (a, b) => a.replace(/\s+/g, '') === b.replace(/\s+/g, '')
+    const retryNote = '上一次的输出不合格（复述原文或没有完成润色）。请重新输出：只输出润色后的最终正文，不要复述原文，不要输出诊断、解释、自检过程、标题、对比标签或修改标记。可以适当补充感官、动作、心理或环境细节，但不得新增剧情事件、人物、道具，不得改变设定、人物关系、剧情走向，也不得提前写入人物卡里尚未发生的未来关系、未来称呼或未揭示的设定。'
+    // The model is asked for pure final prose; parsePolishResult is kept only as a
+    // defensive extractor in case a model wraps the prose in stray headings.
+    let parsed = parsePolishResult(await this.callModel(POLISH_SYSTEM_PROMPT, prompt, signal, outputBudget))
+    let revised = parsed && parsed.revised ? parsed.revised.trim() : ''
+    if (!revised || sameText(selection, revised)) {
+      const retryPrompt = `${prompt}\n\n【特别提醒】${retryNote}`
+      parsed = parsePolishResult(await this.callModel(POLISH_SYSTEM_PROMPT, retryPrompt, signal, outputBudget))
+      revised = parsed && parsed.revised ? parsed.revised.trim() : ''
+    }
+    if (!revised || !polishOutputIsUsable(selection, revised)) {
+      throw new WorkshopError('模型没有返回可用的润色结果，请重试', 502, 'model-empty')
     }
     if (!polishLooksFaithful(selection, revised)) {
       throw new WorkshopError('润色结果扩写过多，疑似新增原文没有的内容，已拦截。请重新生成或缩小选区。', 422, 'unfaithful')
     }
-    if (revised === selection) throw new WorkshopError('润色结果与原文一致，没有可应用的修改。', 422, 'no-change')
+    if (sameText(selection, revised)) throw new WorkshopError('模型没有对文字做出实质性修改，请重试或补充润色要求。', 422, 'no-change')
     const segments = buildDiffSegments(selection, revised)
     const hunks = hunksOf(segments)
     if (hunks.length === 0) throw new WorkshopError('润色结果与原文一致，没有可应用的修改。', 422, 'no-change')
@@ -1094,6 +1110,29 @@ export class WorkshopService {
     }
     this.proposals.set(proposalId, proposal)
     return this.polishView(proposal, { changed: false })
+  }
+
+  async generateReview(payload, signal) {
+    const loaded = await this.loadChapter(payload)
+    const start = Number.isInteger(payload.start) ? payload.start : Number(payload.start)
+    const end = Number.isInteger(payload.end) ? payload.end : Number(payload.end)
+    const selection = typeof payload.selection === 'string' ? payload.selection : ''
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) {
+      throw new WorkshopError('请先在正文中选中一段文字')
+    }
+    if (!selection.trim()) throw new WorkshopError('请先在正文中选中一段文字')
+    if (end - start !== selection.length) throw new WorkshopError('选区位置不一致，请重新选择')
+    if (end > loaded.content.length || loaded.content.slice(start, end) !== selection) {
+      throw new WorkshopError('选中的原文已变化，请重新选择后再试', 409, 'selection-stale')
+    }
+    if (selection.length > 120000) throw new WorkshopError('选中的文字过长（最多 12 万字符）', 413, 'selection-too-large')
+    const instruction = normalizeInstructions(payload.instruction)
+    const contextBlocks = await this.buildInjectedContext(loaded, payload.context)
+    const prompt = buildReviewPrompt({ selection, instruction, contextBlocks })
+    const raw = await this.callModel(REVIEW_SYSTEM_PROMPT, prompt, signal, 4096)
+    const review = stripModelFence(raw)
+    if (!review.trim()) throw new WorkshopError('模型返回了空评价，请重试', 502, 'model-empty')
+    return { review }
   }
 
   polishView(proposal, extra = {}) {

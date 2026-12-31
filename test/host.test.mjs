@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { WorkshopService, apply } from '../index.js'
 import { buildDiffSegments, composeSelection, hunksOf, myersDiff } from '../lib/diff.js'
 
-const state = { responder: { text: '润色结果' }, calls: [] }
+const state = { responder: { text: '润色结果' }, queue: [], calls: [] }
 
 function fakeCtx() {
   return {
@@ -19,15 +19,17 @@ function fakeCtx() {
         return {
           config,
           stream(options) {
+            const response = state.queue.length > 0 ? state.queue.shift() : state.responder.text
             state.calls.push({
               system: options.system,
               messages: options.messages,
               prompt: options.messages.at(-1).content[0].text,
               promptAll: options.messages.map(message => message.content.map(block => block.text || '').join('')).join('\n'),
               config,
+              response: String(response),
             })
             return (async function* generate() {
-              for (const delta of String(state.responder.text).match(/[\s\S]{1,17}/g) ?? ['']) {
+              for (const delta of String(response).match(/[\s\S]{1,17}/g) ?? ['']) {
                 yield { type: 'text-delta', index: 0, text: delta }
               }
               yield { type: 'finish', reason: { kind: 'stop' } }
@@ -274,6 +276,110 @@ test('character reference images are stored but never injected into AI context',
       /base64 图片数据/,
     )
   } finally {
+    service.dispose()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('polish review returns a critique and leaves the chapter untouched', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-review-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  state.queue = []
+  try {
+    const created = await service.dispatch('book.create', { root, title: '评价测试' }, signal)
+    const bookId = created.bookId
+    const chapterId = created.metadata.volumes[0].chapters[0].id
+    const content = '风从山口吹进来。\n他站着，一动不动。'
+    await service.dispatch('chapter.save', { root, bookId, chapterId, content }, signal)
+
+    state.responder.text = '亮点：画面简洁。\n问题：第二句动作单一。\n建议：补充听觉与触觉细节。'
+    const result = await service.dispatch('polish.review', {
+      root, bookId, chapterId, start: 0, end: content.length, selection: content,
+      instruction: '关注节奏', context: {},
+    }, signal)
+    assert.match(result.review, /建议/)
+    const call = state.calls.at(-1)
+    assert.equal(call.system.includes('评价'), true)
+    assert.equal(call.prompt.includes('待评价原文'), true)
+    assert.equal(call.prompt.includes('关注节奏'), true)
+    assert.equal(await fsp.readFile(join(root, bookId, '第一卷', '第一章.txt'), 'utf8'), content)
+  } finally {
+    service.dispose()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('polish retries once when the model repeats the original passage', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-retry-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  state.queue = []
+  try {
+    const created = await service.dispatch('book.create', { root, title: '重写测试' }, signal)
+    const bookId = created.bookId
+    const chapterId = created.metadata.volumes[0].chapters[0].id
+    const content = '夜色很深。\n他沿着河边慢慢往前走。'
+    await service.dispatch('chapter.save', { root, bookId, chapterId, content }, signal)
+
+    const revised = '夜色浓重如墨，他沿着河岸缓缓前行。'
+    state.queue = [content, revised]
+    const before = state.calls.length
+    const result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId, start: 0, end: content.length, selection: content,
+      instruction: '', context: {},
+    }, signal)
+    assert.equal(state.calls.length - before, 2)
+    assert.equal(state.calls.at(-1).prompt.includes('没有完成润色'), true)
+    assert.equal(state.calls.at(-1).response, revised)
+    assert.equal(hunksOf(result.segments).length > 0, true)
+    assert.equal(await fsp.readFile(join(root, bookId, '第一卷', '第一章.txt'), 'utf8'), content)
+  } finally {
+    state.queue = []
+    service.dispose()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('polish returns pure prose and guards against future spoilers from character cards', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-polish-guard-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  state.queue = []
+  try {
+    const created = await service.dispatch('book.create', { root, title: '润色边界测试' }, signal)
+    const bookId = created.bookId
+    const chapterId = created.metadata.volumes[0].chapters[0].id
+    const content = '风从山口吹进来。\n他站着，一动不动。'
+    await service.dispatch('chapter.save', { root, bookId, chapterId, content }, signal)
+    const savedCard = await service.dispatch('card.save', {
+      root, bookId, kind: 'character',
+      card: { name: '阿青', personality: '冷静克制', relations: '尚未揭示：他其实是主角的师父' },
+    }, signal)
+    const character = savedCard.metadata.characterCards.find(card => card.name === '阿青')
+
+    const revised = '冷风从山口灌进来，卷起地上的细沙，擦过他的耳廓。\n他脊背绷直，指节抵着刀鞘，站着未动。'
+    state.responder.text = revised
+    const result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId, start: 0, end: content.length, selection: content,
+      instruction: '', context: { characterIds: [character.id] },
+    }, signal)
+    const call = state.calls.at(-1)
+    assert.equal(call.system.includes('只输出润色后的最终正文'), true)
+    assert.equal(call.system.includes('不要复述原文'), true)
+    assert.equal(call.system.includes('不得提前写入尚未发生的剧情'), true)
+    assert.equal(call.system.includes('当前原文未出场的人物'), true)
+    assert.equal(call.system.includes('不要展示自检过程'), true)
+    assert.equal(call.prompt.includes('仅作背景参考'), true)
+    assert.equal(call.prompt.includes('尚未揭示：他其实是主角的师父'), true)
+    assert.equal(call.prompt.includes('性格：冷静克制'), true)
+    assert.equal(result.diagnosis, undefined)
+    assert.equal(result.changes, undefined)
+    assert.equal(result.backupName, '第一章.txt.bak')
+    assert.equal(hunksOf(result.segments).length > 0, true)
+    assert.equal(call.response, revised)
+  } finally {
+    state.queue = []
     service.dispose()
     await fsp.rm(root, { recursive: true, force: true })
   }
