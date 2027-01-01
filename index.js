@@ -256,15 +256,28 @@ function bookView(bookId, metadata) {
   return { bookId, metadata }
 }
 
+const MAX_PREV_CHAPTERS = 5
+
+function normalizePrevChapterCount(input) {
+  if (input.prevChapterCount !== undefined && input.prevChapterCount !== null && input.prevChapterCount !== '') {
+    const value = Number(input.prevChapterCount)
+    if (Number.isFinite(value)) return Math.max(0, Math.min(MAX_PREV_CHAPTERS, Math.trunc(value)))
+  }
+  return input.includePrevChapter === true ? 1 : 0
+}
+
 function normalizeContext(value) {
   const input = value && typeof value === 'object' ? value : {}
   const strings = (candidate) => Array.isArray(candidate)
     ? [...new Set(candidate.filter(item => typeof item === 'string' && item.length > 0))]
     : []
+  const prevChapterCount = normalizePrevChapterCount(input)
   return {
     settingIds: strings(input.settingIds),
     characterIds: strings(input.characterIds),
-    includePrevChapter: input.includePrevChapter === true,
+    // Legacy callers send includePrevChapter:true; it means "the latest 1 chapter".
+    includePrevChapter: prevChapterCount > 0,
+    prevChapterCount,
     tags: strings(input.tags),
   }
 }
@@ -935,16 +948,24 @@ export class WorkshopService {
       blocks.push({ label: `人物卡 · ${card.name}`, content: `${backgroundNote}\n${lines.join('\n')}` })
     }
 
-    if (context.includePrevChapter) {
+    if (context.prevChapterCount > 0) {
       const flat = flattenChapters(loaded.metadata)
       const index = flat.findIndex(item => item.chapter.id === loaded.chapter.id)
-      const previous = index > 0 ? flat[index - 1] : undefined
-      if (previous) {
-        const full = safeInside(loaded.bookDir, previous.chapter.file)
-        const content = await this.readContextFile(full, `上一章「${previous.chapter.title}」`)
-        const block = { label: `上一章衔接 · ${previous.chapter.title}`, content }
-        blocks.push(block)
-        blockByPath.set(previous.chapter.file, block)
+      if (index > 0) {
+        const count = Math.min(context.prevChapterCount, index, MAX_PREV_CHAPTERS)
+        const start = index - count
+        // Keep the preceding chapters in chronological order (oldest first).
+        for (let i = start; i < index; i++) {
+          const item = flat[i]
+          const full = safeInside(loaded.bookDir, item.chapter.file)
+          const content = await this.readContextFile(full, `前章「${item.chapter.title}」`)
+          const label = count === 1
+            ? `上一章衔接 · ${item.chapter.title}`
+            : `前文衔接（${i - start + 1}/${count}） · ${item.chapter.title}`
+          const block = { label, content }
+          blocks.push(block)
+          blockByPath.set(item.chapter.file, block)
+        }
       }
     }
 

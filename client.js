@@ -156,8 +156,10 @@ window.__ModuleLoader__.load({
       worldviewGroup: '世界观',
       worldGroup: '世界设定',
       characterGroup: '人物卡',
-      prevChapter: '最近 1 章衔接',
-      prevChapterHint: '只注入当前章节的上一章正文。',
+      prevChapter: '最近章节衔接',
+      prevChapterHint: '选择回看最近 1～5 章；超出实际前文章节数时只取已有章节。',
+      prevChapterNone: '不衔接',
+      prevChapterCount: '最近 {n} 章',
       tagsGroup: '章节标签',
       tagsHint: '手动勾选；不会自动匹配。',
       noTagOptions: '还没有章节标签，可在章节页添加。',
@@ -171,7 +173,7 @@ window.__ModuleLoader__.load({
       generationCancelled: '已取消生成',
       currentChapterTag: '当前章节（已在正文中）',
       currentChapterReference: '当前章节（整章作为参考）',
-      noPreviousChapter: '当前已是第一章，没有上一章。',
+      noPreviousChapter: '当前已是第一章，没有前文章节可衔接。',
       unnamedCard: '未命名',
       selectedOriginal: '选中原文（只读）',
       polishResult: '润色结果',
@@ -377,8 +379,10 @@ window.__ModuleLoader__.load({
       worldviewGroup: 'Worldview',
       worldGroup: 'World settings',
       characterGroup: 'Characters',
-      prevChapter: 'Previous chapter bridge',
-      prevChapterHint: 'Injects only the chapter immediately before this one.',
+      prevChapter: 'Recent chapter bridge',
+      prevChapterHint: 'Choose 1–5 recent chapters; if fewer exist, only the available previous chapters are used.',
+      prevChapterNone: 'None',
+      prevChapterCount: 'Last {n} chapter(s)',
       tagsGroup: 'Chapter tags',
       tagsHint: 'Chosen manually; no automatic matching.',
       noTagOptions: 'No chapter tags yet. Add tags on a chapter page.',
@@ -392,7 +396,7 @@ window.__ModuleLoader__.load({
       generationCancelled: 'Generation cancelled',
       currentChapterTag: 'Current chapter (already in the base text)',
       currentChapterReference: 'Current chapter (full text as reference)',
-      noPreviousChapter: 'This is the first chapter, so there is no previous chapter.',
+      noPreviousChapter: 'This is the first chapter, so there are no previous chapters.',
       unnamedCard: 'Untitled',
       selectedOriginal: 'Selected original (read-only)',
       polishResult: 'Polish result',
@@ -778,6 +782,9 @@ window.__ModuleLoader__.load({
 .mh-context-group { display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-base); min-width: 0; }
 .mh-context-group-title { display: flex; align-items: center; gap: 6px; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; }
 .mh-context-single { padding-top: 9px; border-top: 1px dashed var(--dsw-alias-border-l1); }
+.mh-prev-chapter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mh-prev-chapter-copy { min-width: 0; flex: 1; }
+.mh-prev-chapter-select { width: auto; min-width: 140px; flex: none; padding: 5px 8px; font-size: 13px; }
 .mh-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.45; cursor: pointer; }
 .mh-check input { margin: 2px 0 0; flex: none; accent-color: var(--dsw-alias-brand-primary); }
 .mh-check:has(input:disabled) { cursor: not-allowed; opacity: .68; }
@@ -965,6 +972,18 @@ window.__ModuleLoader__.load({
       return data
     }
 
+    function selectedPrevChapterCount(selected) {
+      let count = 0
+      for (const id of selected) {
+        if (id === 'prev') count = Math.max(count, 1)
+        else if (id.startsWith('prev:')) {
+          const value = Number(id.slice(5))
+          if (Number.isInteger(value) && value > 0) count = Math.max(count, Math.min(5, value))
+        }
+      }
+      return count
+    }
+
     function selectedContextPayload(selected) {
       const settingIds = []
       const characterIds = []
@@ -974,10 +993,12 @@ window.__ModuleLoader__.load({
         else if (id.startsWith('char:')) characterIds.push(id.slice(5))
         else if (id.startsWith('tag:')) tags.push(id.slice(4))
       }
+      const prevChapterCount = selectedPrevChapterCount(selected)
       return {
         settingIds,
         characterIds,
-        includePrevChapter: selected.has('prev'),
+        includePrevChapter: prevChapterCount > 0,
+        prevChapterCount,
         tags,
       }
     }
@@ -1184,9 +1205,11 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function ContextSelector({ metadata, selected, onChange, currentFile, hasPrevious = true, allowCurrentTag = true, disabled = false }) {
+      function ContextSelector({ metadata, selected, onChange, currentFile, previousCount = 0, allowCurrentTag = true, disabled = false }) {
         const settingCards = metadata.settingCards || []
         const characterCards = metadata.characterCards || []
+        const maxPrev = Math.max(0, Math.min(5, Number(previousCount) || 0))
+        const prevSelected = selectedPrevChapterCount(selected)
         const tags = Object.keys(metadata.chapterTags || {})
         const chapterByFile = new Map()
         for (const volume of metadata.volumes || []) {
@@ -1200,7 +1223,7 @@ window.__ModuleLoader__.load({
         const isCurrentTag = (tag) => Boolean(currentFile && metadata.chapterTags[tag] === currentFile)
         const selectableTags = allowCurrentTag ? tags : tags.filter(tag => !isCurrentTag(tag))
         const tagIds = selectableTags.map(tag => `tag:${tag}`)
-        const allIds = [...settingIds, ...characterIds, ...(hasPrevious ? ['prev'] : []), ...tagIds]
+        const allIds = [...settingIds, ...characterIds, ...(maxPrev > 0 ? [`prev:${maxPrev}`] : []), ...tagIds]
 
         const toggle = (id, checked) => {
           const next = new Set(selected)
@@ -1275,14 +1298,27 @@ window.__ModuleLoader__.load({
             )
           ),
           h('div', { className: 'mh-context-single' },
-            h('label', { className: 'mh-check' },
-              h('input', {
-                type: 'checkbox', checked: hasPrevious && selected.has('prev'), disabled: !hasPrevious,
-                onChange: (event) => toggle('prev', event.target.checked),
-              }),
-              h('span', { className: 'mh-check-text' },
-                t('prevChapter'),
-                h('span', { className: 'mh-muted', style: { display: 'block' } }, hasPrevious ? t('prevChapterHint') : t('noPreviousChapter'))
+            h('div', { className: 'mh-prev-chapter-row' },
+              h('div', { className: 'mh-prev-chapter-copy' },
+                h('span', { className: 'mh-label' }, t('prevChapter')),
+                h('span', { className: 'mh-muted', style: { display: 'block' } },
+                  maxPrev > 0 ? t('prevChapterHint') : t('noPreviousChapter'))
+              ),
+              h('select', {
+                className: 'mh-input mh-prev-chapter-select',
+                value: String(prevSelected),
+                disabled: disabled || maxPrev === 0,
+                'aria-label': t('prevChapter'),
+                onChange: (event) => {
+                  const count = Number(event.target.value) || 0
+                  const next = new Set([...selected].filter(id => !(id === 'prev' || id.startsWith('prev:'))))
+                  if (count > 0) next.add(`prev:${Math.min(5, count)}`)
+                  onChange(next)
+                },
+              },
+                h('option', { value: '0' }, t('prevChapterNone')),
+                [1, 2, 3, 4, 5].map(n =>
+                  h('option', { key: n, value: String(n) }, t('prevChapterCount', { n })))
               )
             )
           ),
@@ -1362,7 +1398,7 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function PolishPanel({ root, bookId, chapterId, metadata, selection, currentFile, hasPrevious, notify, onApplied, onClose }) {
+      function PolishPanel({ root, bookId, chapterId, metadata, selection, currentFile, previousCount, notify, onApplied, onClose }) {
         const [instruction, setInstruction] = useState('')
         const [selected, setSelected] = useState(() => new Set())
         const [proposal, setProposal] = useState(null)
@@ -1503,7 +1539,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'mh-label' }, t('instructionLabel')),
             h('textarea', { className: 'mh-textarea', value: instruction, onChange: (event) => setInstruction(event.target.value), placeholder: t('polishInstructionPlaceholder'), disabled: generating, rows: 2, 'data-autofocus': 'true' })
           ),
-          h(ContextSelector, { metadata, selected, onChange: setSelected, currentFile, hasPrevious, allowCurrentTag: true, disabled: busy }),
+          h(ContextSelector, { metadata, selected, onChange: setSelected, currentFile, previousCount, allowCurrentTag: true, disabled: busy }),
           h('div', { className: 'mh-form-actions', style: { justifyContent: 'flex-start' } },
             h('button', {
               type: 'button', className: 'mh-btn mh-btn-primary', onClick: generate,
@@ -1542,7 +1578,7 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function ContinuePanel({ root, bookId, chapterId, metadata, currentFile, hasPrevious, notify, onApplied, onClose }) {
+      function ContinuePanel({ root, bookId, chapterId, metadata, currentFile, previousCount, notify, onApplied, onClose }) {
         const [instruction, setInstruction] = useState('')
         const [selected, setSelected] = useState(() => new Set())
         const [proposal, setProposal] = useState(null)
@@ -1610,7 +1646,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'mh-label' }, t('instructionLabel')),
             h('textarea', { className: 'mh-textarea', value: instruction, onChange: (event) => setInstruction(event.target.value), placeholder: t('continueInstructionPlaceholder'), disabled: busy, rows: 2, 'data-autofocus': 'true' })
           ),
-          h(ContextSelector, { metadata, selected, onChange: setSelected, currentFile, hasPrevious, allowCurrentTag: false, disabled: busy }),
+          h(ContextSelector, { metadata, selected, onChange: setSelected, currentFile, previousCount, allowCurrentTag: false, disabled: busy }),
           !proposal && h('div', { className: 'mh-form-actions', style: { justifyContent: 'flex-start' } },
             h('button', { type: 'button', className: 'mh-btn mh-btn-primary', onClick: generate, disabled: busy },
               h(Glyph, { name: 'spark', size: 16 }), generating ? t('generating') : t('generate')
@@ -1629,7 +1665,7 @@ window.__ModuleLoader__.load({
         )
       }
 
-      function WritePanel({ root, bookId, chapterId, metadata, currentFile, hasPrevious, notify, onApplied, onClose }) {
+      function WritePanel({ root, bookId, chapterId, metadata, currentFile, previousCount, notify, onApplied, onClose }) {
         const [outline, setOutline] = useState('')
         const [instruction, setInstruction] = useState('')
         const [selected, setSelected] = useState(() => new Set())
@@ -1723,7 +1759,7 @@ window.__ModuleLoader__.load({
             })
           ),
           h(ContextSelector, {
-            metadata, selected, onChange: setSelected, currentFile, hasPrevious,
+            metadata, selected, onChange: setSelected, currentFile, previousCount,
             allowCurrentTag: false, disabled: busy,
           }),
           generateError && h('div', { className: 'mh-inline-error', role: 'alert' }, generateError),
@@ -2298,7 +2334,7 @@ window.__ModuleLoader__.load({
 
         const chapterTags = Object.entries(metadata.chapterTags || {}).filter(([, value]) => value === chapterInfo.file).map(([tag]) => tag)
         const flatFiles = metadata.volumes.flatMap(volume => volume.chapters.map(chapter => chapter.file))
-        const hasPrevious = flatFiles.indexOf(chapterInfo.file) > 0
+        const previousCount = Math.max(0, Math.min(5, flatFiles.indexOf(chapterInfo.file)))
         const selectionText = selection && selection.text.trim() ? t('selectionLabel', { n: selection.text.length }) : t('selectHint')
 
         return h('div', { className: 'mh-page' },
@@ -2363,17 +2399,17 @@ window.__ModuleLoader__.load({
             )
           ),
           panel && panel.type === 'polish' && h(PolishPanel, {
-            root, bookId, chapterId, metadata, selection: panel.selection, currentFile: chapterInfo.file, hasPrevious, notify,
+            root, bookId, chapterId, metadata, selection: panel.selection, currentFile: chapterInfo.file, previousCount, notify,
             onApplied: applyServerContent,
             onClose: () => setPanel(null),
           }),
           panel && panel.type === 'continue' && h(ContinuePanel, {
-            root, bookId, chapterId, metadata, currentFile: chapterInfo.file, hasPrevious, notify,
+            root, bookId, chapterId, metadata, currentFile: chapterInfo.file, previousCount, notify,
             onApplied: applyServerContent,
             onClose: () => setPanel(null),
           }),
           panel && panel.type === 'write' && h(WritePanel, {
-            root, bookId, chapterId, metadata, currentFile: chapterInfo.file, hasPrevious, notify,
+            root, bookId, chapterId, metadata, currentFile: chapterInfo.file, previousCount, notify,
             onApplied: applyServerContent,
             onClose: () => setPanel(null),
           })

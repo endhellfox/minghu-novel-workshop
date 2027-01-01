@@ -385,6 +385,94 @@ test('polish returns pure prose and guards against future spoilers from characte
   }
 })
 
+test('context bridges between one and five recent chapters in chronological order', async () => {
+  const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-prev5-'))
+  const service = new WorkshopService(fakeCtx())
+  const signal = new AbortController().signal
+  state.queue = []
+  try {
+    const created = await service.dispatch('book.create', { root, title: '前文章节测试' }, signal)
+    const bookId = created.bookId
+    let metadata = created.metadata
+    const volumeId = metadata.volumes[0].id
+    const chapterIds = [metadata.volumes[0].chapters[0].id]
+    for (let i = 2; i <= 6; i++) {
+      const result = await service.dispatch('chapter.create', {
+        root, bookId, volumeId, title: `第${i}章`,
+      }, signal)
+      metadata = result.metadata
+      chapterIds.push(metadata.volumes[0].chapters.find(chapter => chapter.title === `第${i}章`).id)
+    }
+    for (let i = 0; i < chapterIds.length; i++) {
+      await service.dispatch('chapter.save', {
+        root, bookId, chapterId: chapterIds[i], content: `章节${i + 1}内容标记`,
+      }, signal)
+    }
+
+    // Sixth chapter asking for five previous chapters gets 1..5 in order.
+    const sixthSelection = '章节6内容标记'
+    state.responder.text = '章节6内容标记（润色版）'
+    let result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId: chapterIds[5],
+      start: 0, end: sixthSelection.length, selection: sixthSelection, instruction: '',
+      context: { prevChapterCount: 5 },
+    }, signal)
+    let prompt = state.calls.at(-1).prompt
+    const positions = []
+    for (let i = 1; i <= 5; i++) {
+      const marker = `章节${i}内容标记`
+      positions.push(prompt.indexOf(marker))
+      assert.equal(prompt.includes(marker), true, `missing previous chapter ${i}`)
+    }
+    assert.deepEqual([...positions].sort((a, b) => a - b), positions)
+    assert.equal(prompt.includes('前文衔接（1/5）'), true)
+    assert.equal(prompt.includes('前文衔接（5/5）'), true)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    // Third chapter asking for five is clamped to the two chapters available before it.
+    const thirdSelection = '章节3内容标记'
+    state.responder.text = '章节3内容标记（润色版）'
+    result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId: chapterIds[2],
+      start: 0, end: thirdSelection.length, selection: thirdSelection, instruction: '',
+      context: { prevChapterCount: 5 },
+    }, signal)
+    prompt = state.calls.at(-1).prompt
+    assert.equal(prompt.includes('章节1内容标记'), true)
+    assert.equal(prompt.includes('章节2内容标记'), true)
+    assert.equal(prompt.includes('章节4内容标记'), false)
+    assert.equal(prompt.includes('前文衔接（1/2）'), true)
+    assert.equal(prompt.includes('前文衔接（2/2）'), true)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    // Zero means no bridge; legacy includePrevChapter:true still means exactly one.
+    state.responder.text = '章节3内容标记（润色版二）'
+    result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId: chapterIds[2],
+      start: 0, end: thirdSelection.length, selection: thirdSelection, instruction: '',
+      context: { prevChapterCount: 0 },
+    }, signal)
+    assert.equal(state.calls.at(-1).prompt.includes('章节2内容标记'), false)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+
+    state.responder.text = '章节3内容标记（润色版三）'
+    result = await service.dispatch('polish.generate', {
+      root, bookId, chapterId: chapterIds[2],
+      start: 0, end: thirdSelection.length, selection: thirdSelection, instruction: '',
+      context: { includePrevChapter: true },
+    }, signal)
+    prompt = state.calls.at(-1).prompt
+    assert.equal(prompt.includes('章节1内容标记'), false)
+    assert.equal(prompt.includes('章节2内容标记'), true)
+    assert.equal(prompt.includes('上一章衔接'), true)
+    await service.dispatch('proposal.discard', { proposalId: result.proposalId }, signal)
+  } finally {
+    state.queue = []
+    service.dispose()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
 test('write for me generates 2-3 options, respects tags, and writes the chosen option with backup', async () => {
   const root = await fsp.mkdtemp(join(tmpdir(), 'minghu-workshop-write-'))
   const service = new WorkshopService(fakeCtx())
